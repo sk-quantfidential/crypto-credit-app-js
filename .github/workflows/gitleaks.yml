@@ -23,6 +23,7 @@ jobs:
       - name: Checkout (full history)
         uses: actions/checkout@v5
         with:
+          persist-credentials: false
           fetch-depth: 0  # Full history scan
 
       - name: Run Gitleaks

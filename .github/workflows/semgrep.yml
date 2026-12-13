@@ -12,6 +12,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   semgrep:
     runs-on: ubuntu-latest
@@ -23,6 +25,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Run Semgrep (OSS rules + custom)
         uses: returntocorp/semgrep-action@v1
