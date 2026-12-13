@@ -1,3 +1,65 @@
+<!-- markdownlint-disable MD025 -->
+# Epic: TSE-0002 — Comprehensive Security Audit
+
+## Milestone: Security review remediation — dependencies and workflow hardening (`fix.epic-TSE-0002.security-review-remediation`)
+
+Clear the npm audit gate and apply Step 2 of `docs/security/SECURITY_REVIEW_2026-12.md`
+(workflow hardening). Repository settings from Step 1 were changed directly on GitHub.
+
+### Task 1 — one commit: fix(epic-TSE-0002): clear high/critical production advisories so the npm audit gate passes (`b97b64ab`)
+
+- [x] `npm audit fix` (no `--force`); production audit reports 0 vulnerabilities
+- [x] Type-check and tests pass; confirm build failure predates the change
+
+### Task 2 — one commit: fix(epic-TSE-0002): name a real code owner (F-07)
+
+- [ ] Replace placeholder `@your-org/*` teams in `.github/CODEOWNERS`
+
+### Task 3 — one commit: ci(epic-TSE-0002): let Dependabot update actions with a release cooldown (F-09)
+
+- [ ] Add `github-actions` ecosystem and `cooldown` to `.github/dependabot.yml`
+
+### Task 4 — one commit: ci(epic-TSE-0002): default workflows to least privilege (F-14)
+
+- [ ] Top-level `permissions: {}` (or read-only) in every workflow, scopes granted per job
+- [ ] `persist-credentials: false` on every checkout
+
+### Task 5 — one commit: ci(epic-TSE-0002): pin actions to full commit SHAs at current releases (F-03, F-05, F-15)
+
+- [ ] Pin every `uses:` to a SHA with a version comment
+- [ ] Bump checkout/upload-artifact/setup-node to v7, gitleaks-action to v3, codeql-action to v4.39.6
+
+### Task 6 — one commit: ci(epic-TSE-0002): pin scanner images by digest (F-15)
+
+- [ ] Grype and OSV-Scanner images pinned by version and digest; OSV-Scanner v2 syntax
+
+### Task 7 — one commit: ci(epic-TSE-0002): run Semgrep CLI directly instead of the deprecated action (F-11)
+
+- [ ] Pinned `semgrep/semgrep` container, `semgrep scan --sarif-output`
+
+### Task 8 — one commit: ci(epic-TSE-0002): run CI on a supported Node LTS (F-13)
+
+- [ ] `.nvmrc`, `node-version-file` in workflows, `engines` in `package.json`
+
+### Task 9 — one commit: ci(epic-TSE-0002): trigger scans on main pushes and PRs only (F-22)
+
+- [ ] Drop stale `security/**` and `deploy/**` push filters
+
+### Task 10 — one commit: ci(epic-TSE-0002): lint workflows with zizmor (F-24)
+
+- [ ] Add a zizmor workflow
+
+### Finalise milestone: docs(epic-TSE-0002): add PR doc and archive the remediation milestone
+
+- [ ] Format all files
+- [ ] Fix all lint errors
+- [ ] Confirm full test suite passes
+- [ ] Write PR document at `docs/prs/fix.epic-TSE-0002.security-review-remediation.md`
+- [ ] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
+- [ ] Run `scripts/validate-all.sh` and confirm it passes
+
+---
+
 # Risk Engine JS - TODO & Progress Tracker
 
 ## Project Status: ✅ MVP COMPLETE
