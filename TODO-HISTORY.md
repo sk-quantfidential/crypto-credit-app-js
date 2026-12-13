@@ -1,4 +1,4 @@
-<!-- markdownlint-disable MD025 -->
+<!-- markdownlint-disable MD025 MD024 -->
 # Epic: TSE-9000 — Repository hygiene and cleanup
 
 ## Milestone: Cleanup security docs and PRs (`chore.epic-TSE-9000.cleanup-security-docs-and-prs`)
@@ -105,5 +105,25 @@ Clear the npm audit gate and apply Step 2 of `docs/security/SECURITY_REVIEW_2026
 - [x] Fix all lint errors (markdownlint clean; `npm run lint` broken before this branch, F-12)
 - [x] Confirm full test suite passes
 - [x] Write PR document at `docs/prs/fix.epic-TSE-0002.security-review-remediation.md`
+- [x] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
+- [x] Run `scripts/validate-all.sh` and confirm it passes
+
+# Epic: TSE-0002 — Comprehensive Security Audit
+
+## Milestone: Distinct scan job names (`ci.epic-TSE-0002.distinct-scan-job-names`)
+
+Give the gitleaks and OSV jobs distinct names so a `main` ruleset can require each
+check separately.
+
+### Task 1 — one commit: ci(epic-TSE-0002): give gitleaks and OSV jobs distinct check names (`fa75d976`)
+
+- [x] Rename job `scan` to `gitleaks` in `gitleaks.yml` and to `osv` in `osv.yml`
+
+### Finalise milestone: docs(epic-TSE-0002): add PR doc and archive the job-names milestone (this commit)
+
+- [x] Format all files (no formatter configured; YAML only)
+- [x] Fix all lint errors (markdownlint clean; `npm run lint` broken, F-12)
+- [x] Confirm full test suite passes (no code changed)
+- [x] Write PR document at `docs/prs/ci.epic-TSE-0002.distinct-scan-job-names.md`
 - [x] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
 - [x] Run `scripts/validate-all.sh` and confirm it passes
