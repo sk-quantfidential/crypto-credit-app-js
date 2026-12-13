@@ -21,12 +21,13 @@ Evidence:
 - ESLint security rules.
 Status: COMPLETED
 Evidence:
-- CI workflows `.github/workflows/codeql.yml`, `.github/workflows/semgrep.yml` added.
+- CI workflow `.github/workflows/semgrep.yml`; CodeQL via GitHub default setup (the original
+  `codeql.yml` never ran and was retired in Dec 2026).
 - Custom Semgrep rules in `.semgrep/custom.yml` (4 base rules: no-eval-new-function, no-node-exec-primitives, disallow-external-fetch-hosts, suspicious-base64-decode).
-- CodeQL query suite: `security-and-quality` (200+ rules).
+- CodeQL query suite: `extended`, covering JS/TS and GitHub Actions workflows.
 - Semgrep rulesets: `p/ci`, `p/javascript`, `p/owasp-top-ten`.
-- Artifacts: CodeQL + Semgrep SARIF results uploaded per run (30-day retention).
-- Weekly scheduled CodeQL scans (Monday 6 AM UTC).
+- Results: CodeQL alerts in the Security tab; Semgrep SARIF artifact per run (30-day retention).
+- CodeQL runs on push, PR and weekly (managed by default setup).
 
 ## Phase 3 — Secrets + History
 - Gitleaks full history + staged; add pre-commit hook to block future leaks.
