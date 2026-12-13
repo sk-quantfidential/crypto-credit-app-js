@@ -1,3 +1,26 @@
+<!-- markdownlint-disable MD025 -->
+# Epic: TSE-0002 — Comprehensive Security Audit
+
+## Milestone: Distinct scan job names (`ci.epic-TSE-0002.distinct-scan-job-names`)
+
+Give the gitleaks and OSV jobs distinct names so a `main` ruleset can require each
+check separately.
+
+### Task 1 — one commit: ci(epic-TSE-0002): give gitleaks and OSV jobs distinct check names
+
+- [ ] Rename job `scan` to `gitleaks` in `gitleaks.yml` and to `osv` in `osv.yml`
+
+### Finalise milestone: docs(epic-TSE-0002): add PR doc and archive the job-names milestone
+
+- [ ] Format all files
+- [ ] Fix all lint errors
+- [ ] Confirm full test suite passes
+- [ ] Write PR document at `docs/prs/ci.epic-TSE-0002.distinct-scan-job-names.md`
+- [ ] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
+- [ ] Run `scripts/validate-all.sh` and confirm it passes
+
+---
+
 # Risk Engine JS - TODO & Progress Tracker
 
 ## Project Status: ✅ MVP COMPLETE
