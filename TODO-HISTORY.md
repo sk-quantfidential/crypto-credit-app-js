@@ -175,3 +175,25 @@ and review dependencies on PRs, so the `main` ruleset can rely on them.
 - [x] Write PR document at `docs/prs/ci.epic-TSE-0002.meaningful-scans.md`
 - [x] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
 - [x] Run `scripts/validate-all.sh` and confirm it passes
+
+# Epic: TSE-9000 — Cleanup
+
+## Milestone: Recharts 3.11 tooltip types (`fix.epic-TSE-9000.recharts-3-11-tooltip-types`)
+
+Take Dependabot's recharts 3.3.0 → 3.11.3 bump (#37), which fails type-check because
+the Tooltip formatter's `name` is now `NameType | undefined`.
+
+### Task 1 — one commit: fix(epic-TSE-9000): bump recharts to 3.11.3 and accept its looser tooltip name type (`858e5be4`)
+
+- [x] Bump recharts to 3.11.3
+- [x] Let the DrawdownLTVChart formatter infer `name` from Recharts
+- [x] Type-check and tests pass
+
+### Finalise milestone: docs(epic-TSE-9000): add PR doc and archive the recharts milestone (this commit)
+
+- [x] Format all files (no formatter configured; one-line change)
+- [x] Fix all lint errors (markdownlint clean; `npm run lint` broken, F-12)
+- [x] Confirm full test suite passes
+- [x] Write PR document at `docs/prs/fix.epic-TSE-9000.recharts-3-11-tooltip-types.md`
+- [x] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
+- [x] Run `scripts/validate-all.sh` and confirm it passes
