@@ -26,7 +26,7 @@
     "@types/node": "^24.10.0",
     "@types/react": "^19.1.15",
     "@types/react-dom": "^19.2.2",
-    "autoprefixer": "^10.4.21",
+    "autoprefixer": "^10.7.1",
     "date-fns": "^4.1.0",
     "next": "^16.0.1",
     "postcss": "^8.5.6",
