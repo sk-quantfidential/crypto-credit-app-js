@@ -26,10 +26,12 @@ jobs:
           persist-credentials: false
 
       - name: Run OSV-Scanner
+        env:
+          # Pinned by digest; bump version and digest together
+          OSV_IMAGE: ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
         run: |
-          docker run --rm -v "$PWD:/workspace" -w /workspace \
-            ghcr.io/google/osv-scanner:latest -r . \
-            --format json --output osv.results.json || true
+          docker run --rm -v "$PWD:/workspace" -w /workspace "$OSV_IMAGE" \
+            scan source -r . --format json --output-file osv.results.json || true
         continue-on-error: true
 
       - name: Upload OSV results

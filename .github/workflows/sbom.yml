@@ -45,10 +45,13 @@ jobs:
           retention-days: 90
 
       - name: Grype scan (JSON + SARIF)
+        env:
+          # Pinned by digest; bump version and digest together
+          GRYPE_IMAGE: anchore/grype:v0.122.1@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c
         run: |
-          docker run --rm -v "$PWD:/work" -w /work anchore/grype:latest \
+          docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
             sbom:sbom.spdx.json -o json > grype.json
-          docker run --rm -v "$PWD:/work" -w /work anchore/grype:latest \
+          docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
             sbom:sbom.spdx.json -o sarif > grype.sarif
         continue-on-error: true
 
