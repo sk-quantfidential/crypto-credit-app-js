@@ -4,7 +4,9 @@ Purpose
 - Continuously analyze the codebase for security issues (injection, unsafe patterns, quality concerns) using industry-standard tools.
 
 Workflows (already added)
-- CodeQL: `.github/workflows/codeql.yml` (JS/TS; security-and-quality queries)
+- CodeQL: GitHub **default setup** (Settings → Code security), not a workflow file. Scans
+  JavaScript/TypeScript and the GitHub Actions workflows with the `extended` query suite,
+  on every push and PR to `main` and weekly. Runs appear in Actions as "CodeQL Setup".
 - Semgrep: `.github/workflows/semgrep.yml` (OSS rulesets + custom checks in `.semgrep/custom.yml`)
 
 Semgrep custom rules include
@@ -15,7 +17,7 @@ Semgrep custom rules include
 
 How to validate
 1. Push a commit or open a PR.
-2. GitHub → Actions → ensure CodeQL and Semgrep runs succeed.
+2. GitHub → Actions → ensure the "CodeQL Setup" and Semgrep runs succeed.
 3. GitHub → Security → Code scanning alerts: verify both tools report findings (if any) and status.
 4. Review `semgrep.sarif` and CodeQL results in the Security tab.
 

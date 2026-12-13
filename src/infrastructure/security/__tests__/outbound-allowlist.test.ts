@@ -87,7 +87,7 @@ describe('outbound-allowlist', () => {
     });
 
     it('should include hostname in error message', () => {
-      expect(() => assertAllowedUrl('https://evil.com')).toThrow(/evil.com/);
+      expect(() => assertAllowedUrl('https://evil.com')).toThrow('evil.com');
     });
 
     it('should include allowed hosts in error message', () => {
@@ -96,11 +96,11 @@ describe('outbound-allowlist', () => {
 
       expect(() => {
         assertAllowedUrl('https://evil.com');
-      }).toThrow(/api.example.com/);
+      }).toThrow('api.example.com');
 
       expect(() => {
         assertAllowedUrl('https://evil.com');
-      }).toThrow(/cdn.example.com/);
+      }).toThrow('cdn.example.com');
     });
 
     it('should handle URL objects', () => {

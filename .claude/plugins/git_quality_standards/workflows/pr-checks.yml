@@ -31,11 +31,12 @@ jobs:
       uses: actions/checkout@v4
 
     - name: Validate branch name
+      env:
+        BRANCH_NAME: ${{ github.head_ref }}
       run: |
         echo "🔍 Validating branch name..."
 
         # Get branch name from PR
-        BRANCH_NAME="${{ github.head_ref }}"
         echo "Branch: $BRANCH_NAME"
 
         # Allow Dependabot branches (dependabot/*)
@@ -66,16 +67,16 @@ jobs:
         echo "✅ Branch name follows convention"
 
     - name: Validate PR title
+      env:
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        BRANCH_NAME: ${{ github.head_ref }}
       run: |
         echo "🔍 Validating PR title..."
 
         # Get PR title
-        PR_TITLE="${{ github.event.pull_request.title }}"
         echo "PR Title: $PR_TITLE"
 
         # Get branch name to detect Dependabot
-        BRANCH_NAME="${{ github.head_ref }}"
-
         # Allow Dependabot PR titles (e.g., "chore(deps): Bump actions/checkout from 4 to 5")
         if [[ "$BRANCH_NAME" =~ ^dependabot/ ]] || [[ "$PR_TITLE" =~ \(deps\): ]]; then
           echo "✅ Dependabot PR detected - skipping strict validation"
@@ -105,11 +106,12 @@ jobs:
         echo "✅ PR title follows conventional commit format"
 
     - name: Check PR documentation
+      env:
+        BRANCH_NAME: ${{ github.head_ref }}
       run: |
         echo "🔍 Checking for PR documentation..."
 
         # Extract epic info from branch
-        BRANCH_NAME="${{ github.head_ref }}"
 
         # Skip for Dependabot PRs
         if [[ "$BRANCH_NAME" =~ ^dependabot/ ]]; then

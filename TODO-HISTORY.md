@@ -127,3 +127,51 @@ check separately.
 - [x] Write PR document at `docs/prs/ci.epic-TSE-0002.distinct-scan-job-names.md`
 - [x] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
 - [x] Run `scripts/validate-all.sh` and confirm it passes
+
+# Epic: TSE-0002 — Comprehensive Security Audit
+
+## Milestone: Meaningful scans (`ci.epic-TSE-0002.meaningful-scans`)
+
+Step 3 of `docs/security/SECURITY_REVIEW_2026-12.md`: clear current high findings,
+send scan results to the Security tab, let scans fail at high severity, scan weekly,
+and review dependencies on PRs, so the `main` ruleset can rely on them.
+
+### Task 1 — one commit: test(epic-TSE-0002): match allowlist error text literally (CodeQL alerts #2-#6) (`b24e1d79`)
+
+- [x] Replace unanchored host regexes in `outbound-allowlist.test.ts` with literal matches
+- [x] Tests still pass
+
+### Task 2 — one commit: fix(epic-TSE-0002): close script injection in the pr-checks template (Semgrep ERROR) (`dbf49056`)
+
+- [x] Pass `github.head_ref` and the PR title via `env:` in the plugin template
+
+### Task 3 — one commit: ci(epic-TSE-0002): retire the CodeQL workflow in favour of default setup (F-02, F-23) (`c9d9de8e`)
+
+- [x] Remove `codeql.yml` (never ran; default setup now scans JS/TS and workflows)
+- [x] Update `SECURITY_SAST.md`
+
+### Task 4 — one commit: ci(epic-TSE-0002): send scan results to the Security tab (F-02) (`09a8d796`)
+
+- [x] Upload SARIF from Semgrep, Grype, OSV-Scanner and gitleaks
+
+### Task 5 — one commit: ci(epic-TSE-0002): fail scans on high-severity findings (F-01) (`74b87fca`)
+
+- [x] Grype `--fail-on high`, OSV CVSS ≥ 7.0, Semgrep ERROR, no swallowed errors
+
+### Task 6 — one commit: ci(epic-TSE-0002): scan weekly so new advisories surface on an idle main (F-16) (`c0468fe8`)
+
+- [x] `schedule:` on SBOM/Grype, OSV, npm audit and gitleaks (full history)
+
+### Task 7 — one commit: ci(epic-TSE-0002): review dependency changes on pull requests (F-19) (`82b4a6ed`)
+
+- [x] Add `dependency-review.yml` (fail on high)
+
+### Finalise milestone: docs(epic-TSE-0002): update review status, add PR doc and archive the milestone (this commit)
+
+- [x] Update the remediation status in the review doc
+- [x] Format all files (no formatter configured; YAML/Markdown only)
+- [x] Fix all lint errors (markdownlint clean; `npm run lint` broken, F-12)
+- [x] Confirm full test suite passes
+- [x] Write PR document at `docs/prs/ci.epic-TSE-0002.meaningful-scans.md`
+- [x] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
+- [x] Run `scripts/validate-all.sh` and confirm it passes

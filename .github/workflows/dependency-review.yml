@@ -1,0 +1,22 @@
+name: Dependency Review
+
+# Blocks PRs that add or upgrade to a dependency with a known High or
+# Critical vulnerability, before it reaches main (npm audit and OSV catch
+# what is already there).
+on:
+  pull_request:
+    branches: [ main ]
+
+permissions: {}
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Dependency review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high

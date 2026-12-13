@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  # Weekly: surfaces newly published advisories even when main is idle
+  schedule:
+    - cron: '30 6 * * 1'
   workflow_dispatch:
 
 # Prevent redundant scans on same branch
@@ -19,6 +22,9 @@ jobs:
   sbom-and-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,6 +50,7 @@ jobs:
             sbom.spdx.sha256
           retention-days: 90
 
+      # Fails the job on any High or Critical vulnerability; later steps still upload results.
       - name: Grype scan (JSON + SARIF)
         env:
           # Pinned by digest; bump version and digest together
@@ -52,8 +59,7 @@ jobs:
           docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
             sbom:sbom.spdx.json -o json > grype.json
           docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
-            sbom:sbom.spdx.json -o sarif > grype.sarif
-        continue-on-error: true
+            sbom:sbom.spdx.json -o sarif --fail-on high > grype.sarif
 
       - name: Upload Grype artifacts
         if: always()
@@ -64,3 +70,11 @@ jobs:
             grype.json
             grype.sarif
           retention-days: 90
+
+      # Fork PRs get a read-only token and cannot upload; their findings stay in the artifact.
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('grype.sarif') != '' && github.event.pull_request.head.repo.fork != true
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: grype.sarif
+          category: grype

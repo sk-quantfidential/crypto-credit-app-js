@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
 
       # Semgrep CE CLI in the official image (semgrep-action is deprecated).
-      # Without --error, findings don't fail the job; scan errors do.
+      # Findings are gated in the last step, after the results are uploaded.
       - name: Run Semgrep (registry rules + custom)
         env:
           # Pinned by digest; bump version and digest together
@@ -41,7 +41,16 @@ jobs:
               --config p/javascript \
               --config p/owasp-top-ten \
               --config .semgrep/custom.yml \
-              --sarif-output=semgrep.sarif
+              --sarif-output=semgrep.sarif \
+              --json-output=semgrep.json
+
+      # Fork PRs get a read-only token and cannot upload; their findings stay in the artifact.
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('semgrep.sarif') != '' && github.event.pull_request.head.repo.fork != true
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
 
       - name: Upload Semgrep SARIF artifact
         if: always()
@@ -50,3 +59,11 @@ jobs:
           name: semgrep-sarif
           path: semgrep.sarif
           retention-days: 30
+
+      - name: Fail on ERROR-severity findings
+        run: |
+          n=$(jq '[.results[] | select(.extra.severity == "ERROR")] | length' semgrep.json)
+          echo "Semgrep ERROR-severity findings: $n"
+          jq -r '.results[] | select(.extra.severity == "ERROR")
+            | "::error file=\(.path),line=\(.start.line)::\(.check_id)"' semgrep.json
+          [ "$n" -eq 0 ]

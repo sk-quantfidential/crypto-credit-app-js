@@ -543,11 +543,19 @@ The audit plan marks Phases 0–5 as COMPLETED. That overstates their effect.
 
 ## Remediation status
 
-Updated 2026-12-13.
+Updated 2026-12-13 (after the meaningful-scans branch).
 
 **Repository settings (changed directly on GitHub):**
 
 - F-09: Dependabot alerts and Dependabot security updates are enabled.
+- F-03: the repo requires actions pinned to a full commit SHA, and allows only
+  GitHub-owned actions plus `anchore/sbom-action`, `gitleaks/gitleaks-action`,
+  `ossf/scorecard-action` and `zizmorcore/zizmor-action`.
+- F-01: `main` is protected by the "Protect main" ruleset: pull request
+  required, nine status checks required, force pushes and deletion blocked,
+  no bypass.
+- F-02, F-23: CodeQL default setup is on, scanning JavaScript/TypeScript and
+  the Actions workflows with the `extended` suite.
 - F-18: Secret-scanning non-provider patterns and validity checks could not be
   enabled. GitHub accepted the request, but they stay disabled on this
   personal-account repo; they appear to need GitHub Secret Protection.
@@ -556,8 +564,7 @@ Updated 2026-12-13.
 
 - npm audit gate: high/critical production advisories cleared with
   `npm audit fix` (next 16.5.1, sharp 0.35.6, postcss 8.5.23).
-- F-03: all actions pinned to full commit SHAs. The repo policy requiring SHA
-  pins is still to be enabled, after merge.
+- F-03: all actions pinned to full commit SHAs.
 - F-04: no `${{ }}` expressions remain in any `run:` script.
 - F-05: gitleaks-action v3.
 - F-07: CODEOWNERS names `@sk-quantfidential`.
@@ -571,5 +578,28 @@ Updated 2026-12-13.
 - F-22: stale `security/**` and `deploy/**` push filters removed.
 - F-24: zizmor workflow, reporting to the Security tab.
 
-**Still open:** F-01, F-02, F-06, F-08, F-10, F-12, F-16, F-17, F-18 (docs, and the
-unavailable settings), F-19 to F-21, F-23, and F-25 to F-28.
+**Branch `ci.epic-TSE-0002.distinct-scan-job-names`:**
+
+- The gitleaks and OSV jobs report distinct check names, so the ruleset can
+  require each.
+
+**Branch `ci.epic-TSE-0002.meaningful-scans`:**
+
+- F-01: Grype fails on High or Critical, OSV-Scanner on CVSS >= 7.0, and
+  Semgrep on ERROR-severity rules. Scan errors are no longer swallowed.
+- F-02: Semgrep, Grype, OSV-Scanner and gitleaks upload SARIF to code
+  scanning. The gitleaks artifact step, which uploaded nothing, is gone.
+- F-08: every workflow runs. `codeql.yml` never had; it is retired in favour
+  of default setup (F-23).
+- F-16: npm audit, OSV-Scanner, SBOM/Grype and gitleaks run weekly; on
+  schedule gitleaks scans the full history (0 findings, so no baseline is
+  needed).
+- F-19: dependency review fails PRs that introduce a High or Critical
+  advisory.
+- Fixed the findings that the new gates and CodeQL surfaced: five CodeQL
+  alerts in `outbound-allowlist.test.ts`, and three Semgrep ERROR findings
+  (script injection) in the plugin's `pr-checks.yml` template.
+
+**Still open:** F-06, F-10, F-12, F-17, F-18 (docs, and the unavailable
+settings), F-20, F-21, and F-25 to F-28. Code-scanning merge protection in the
+ruleset is the next step now that results reach the Security tab.
