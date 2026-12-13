@@ -2,7 +2,7 @@ name: SBOM Build & Grype Scan
 
 on:
   push:
-    branches: [ main, "security/**", "deploy/**" ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
