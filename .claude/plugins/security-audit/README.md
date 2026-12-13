@@ -514,10 +514,10 @@ timeout-minutes: 30  # Increase from 20
 
 After plugin installation, comprehensive security docs are available:
 
-- `docs/SECURITY_SAST.md`: SAST phase documentation
-- `docs/SECURITY_SECRETS.md`: Secrets scanning guide
-- `docs/SECURITY_SBOM.md`: SBOM and supply chain policies
-- `docs/SECURITY_BACKDOOR_RECON.md`: Phase 5 triage guide
+- `docs/security/SECURITY_SAST.md`: SAST phase documentation
+- `docs/security/SECURITY_SECRETS.md`: Secrets scanning guide
+- `docs/security/SECURITY_SBOM.md`: SBOM and supply chain policies
+- `docs/security/SECURITY_BACKDOOR_RECON.md`: Phase 5 triage guide
 
 ### PR Templates
 
