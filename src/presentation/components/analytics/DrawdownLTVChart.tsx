@@ -131,7 +131,7 @@ export function DrawdownLTVChart({ loan, currentPrice, marketDataProvider }: Dra
                 fontFamily: 'monospace',
                 fontSize: '12px',
               }}
-              formatter={(value: any, name: string) => {
+              formatter={(value: any, name) => {
                 if (name === 'LTV') return [`${value.toFixed(2)}%`, name];
                 return [value, name];
               }}
