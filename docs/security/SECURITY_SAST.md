@@ -1,4 +1,3 @@
-% Static Application Security Testing documentation.
 # SAST — CodeQL and Semgrep
 
 Purpose
@@ -27,4 +26,3 @@ Local (optional)
 Next steps
 - Calibrate Semgrep false positives via `.semgrep/` suppressions or rule tweaks.
 - Consider failing PRs on `HIGH` severity once baseline is addressed.
-

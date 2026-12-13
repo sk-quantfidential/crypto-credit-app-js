@@ -1,4 +1,3 @@
-% This Markdown file documents Vercel domain mapping.
 # Vercel Domain Mapping — Production / Preview
 
 This document tracks domain mapping for Production and Preview environments and the required DNS.

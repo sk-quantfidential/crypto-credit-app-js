@@ -1,4 +1,3 @@
-% SBOM generation and vulnerability scanning procedures.
 # SBOM & Inventory Procedures
 
 Purpose
