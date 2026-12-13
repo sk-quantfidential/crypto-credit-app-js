@@ -85,7 +85,7 @@ if [ $EXIT_CODE -ne 0 ]; then
   echo "To skip this check (NOT RECOMMENDED):"
   echo "  git commit --no-verify"
   echo ""
-  echo "Need help? See docs/SECURITY_AUDIT_PLAN.md (Phase 3)"
+  echo "Need help? See docs/security/SECURITY_AUDIT_PLAN.md (Phase 3)"
   echo ""
   exit 1
 fi

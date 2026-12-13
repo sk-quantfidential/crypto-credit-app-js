@@ -224,10 +224,10 @@
   "documentation": {
     "main": "README.md",
     "security": [
-      "docs/SECURITY_SAST.md",
-      "docs/SECURITY_SECRETS.md",
-      "docs/SECURITY_SBOM.md",
-      "docs/SECURITY_BACKDOOR_RECON.md"
+      "docs/security/SECURITY_SAST.md",
+      "docs/security/SECURITY_SECRETS.md",
+      "docs/security/SECURITY_SBOM.md",
+      "docs/security/SECURITY_BACKDOOR_RECON.md"
     ],
     "prTemplates": [
       "docs/prs/security-epic-TSE-0002-phase-0-hygiene.md",

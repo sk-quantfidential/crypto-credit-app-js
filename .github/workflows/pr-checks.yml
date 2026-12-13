@@ -15,12 +15,6 @@ env:
   # Project code for this ecosystem
   PROJECT_CODE: 'TSE'
 
-  # Epic number length (4 digits)
-  EPIC_DIGITS: '4'
-
-  # Allowed branch types
-  ALLOWED_TYPES: 'feature|fix|docs|style|refactor|test|chore|ci|security|spike'
-
 jobs:
   validate-pr:
     name: 'Validate PR Title and Branch'
@@ -31,11 +25,10 @@ jobs:
       uses: actions/checkout@v4
 
     - name: Validate branch name
+      env:
+        BRANCH_NAME: ${{ github.head_ref }}
       run: |
         echo "🔍 Validating branch name..."
-
-        # Get branch name from PR
-        BRANCH_NAME="${{ github.head_ref }}"
         echo "Branch: $BRANCH_NAME"
 
         # Allow Dependabot branches (dependabot/*)
@@ -44,19 +37,19 @@ jobs:
           exit 0
         fi
 
-        # Pattern: type/epic-TSE-9999-milestone-behavior
-        BRANCH_REGEX="^(${{ env.ALLOWED_TYPES }})/epic-[A-Z]{2,4}-[0-9]{${{ env.EPIC_DIGITS }}}-.+"
+        # Shared rules: type.epic-XXX-9999.scope (legacy type/epic-XXX-9999-scope also accepted)
+        source scripts/lib/branch-naming.sh
 
-        if [[ ! "$BRANCH_NAME" =~ $BRANCH_REGEX ]]; then
+        if ! parse_branch_name "$BRANCH_NAME"; then
           echo "❌ ERROR: Branch name doesn't follow convention"
           echo ""
-          echo "Expected format: type/epic-TSE-9999-milestone-behavior"
-          echo "Valid types: ${{ env.ALLOWED_TYPES }}"
+          echo "Expected format: ${BRANCH_FORMAT_HELP}"
+          echo "Valid types: ${BRANCH_TYPES//|/, }"
           echo ""
           echo "Examples:"
-          echo "  feature/epic-TSE-0001-auth-implement-jwt-tokens"
-          echo "  fix/epic-TSE-0042-api-handle-timeout-errors"
-          echo "  chore/epic-TSE-0001-foundation-add-claude-configuration"
+          echo "  feature.epic-CCR-0002.canonical-frontend-demo"
+          echo "  fix.epic-TSE-0042.api-handle-timeout-errors"
+          echo "  chore.epic-TSE-9000.cleanup_security_docs"
           echo ""
           echo "Your branch: $BRANCH_NAME"
           echo ""
@@ -66,15 +59,12 @@ jobs:
         echo "✅ Branch name follows convention"
 
     - name: Validate PR title
+      env:
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        BRANCH_NAME: ${{ github.head_ref }}
       run: |
         echo "🔍 Validating PR title..."
-
-        # Get PR title
-        PR_TITLE="${{ github.event.pull_request.title }}"
         echo "PR Title: $PR_TITLE"
-
-        # Get branch name to detect Dependabot
-        BRANCH_NAME="${{ github.head_ref }}"
 
         # Allow Dependabot PR titles (e.g., "chore(deps): Bump actions/checkout from 4 to 5")
         if [[ "$BRANCH_NAME" =~ ^dependabot/ ]] || [[ "$PR_TITLE" =~ \(deps\): ]]; then
@@ -105,11 +95,10 @@ jobs:
         echo "✅ PR title follows conventional commit format"
 
     - name: Check PR documentation
+      env:
+        BRANCH_NAME: ${{ github.head_ref }}
       run: |
         echo "🔍 Checking for PR documentation..."
-
-        # Extract epic info from branch
-        BRANCH_NAME="${{ github.head_ref }}"
 
         # Skip for Dependabot PRs
         if [[ "$BRANCH_NAME" =~ ^dependabot/ ]]; then
@@ -117,29 +106,13 @@ jobs:
           exit 0
         fi
 
-        if [[ "$BRANCH_NAME" =~ epic-([A-Z]{2,4})-([0-9]{4}) ]]; then
-          EPIC_CODE="${BASH_REMATCH[1]}"
-          EPIC_NUM="${BASH_REMATCH[2]}"
-          EPIC_INFO="epic-${EPIC_CODE}-${EPIC_NUM}"
+        source scripts/lib/branch-naming.sh
+        PR_DOC=$(pr_doc_path "$BRANCH_NAME")
 
-          echo "Looking for PR docs matching: $EPIC_INFO"
-
-          # Check if docs/prs/ directory exists
-          if [ -d "docs/prs" ]; then
-            # Look for PR documentation
-            PR_DOCS=$(find docs/prs -name "*${EPIC_INFO}*.md" 2>/dev/null || true)
-
-            if [ -n "$PR_DOCS" ]; then
-              echo "✅ Found PR documentation:"
-              echo "$PR_DOCS"
-            else
-              echo "⚠️  Warning: No PR documentation found in docs/prs/"
-              echo "   Expected file matching: *${EPIC_INFO}*.md"
-              echo "   This is recommended but not required"
-            fi
-          else
-            echo "⚠️  docs/prs/ directory not found (optional)"
-          fi
+        if [ -f "$PR_DOC" ]; then
+          echo "✅ Found PR documentation: $PR_DOC"
         else
-          echo "⚠️  Could not extract epic info from branch name"
+          echo "⚠️  Warning: No PR documentation found"
+          echo "   Expected: $PR_DOC"
+          echo "   This is recommended but not required"
         fi

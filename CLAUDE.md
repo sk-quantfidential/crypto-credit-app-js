@@ -642,7 +642,7 @@ Return SimulationResult with statistics
 ## File Structure
 
 ```
-risk-engine-js/
+crypto-credit-app-js/
 ├── app/
 │   ├── dashboard/
 │   │   ├── page.tsx                    # Portfolio overview
