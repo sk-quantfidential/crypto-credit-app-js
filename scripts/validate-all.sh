@@ -4,6 +4,8 @@
 
 set -e
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/branch-naming.sh"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -82,33 +84,12 @@ CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "")
 if [[ "$CURRENT_BRANCH" == "main" ]] || [[ "$CURRENT_BRANCH" == "master" ]]; then
     echo -e "${BLUE}ℹ️  On protected branch: $CURRENT_BRANCH${NC}"
 else
-    # Validate branch naming convention
-    # Format: type/epic-XXX-9999-milestone-behavior
-    BRANCH_REGEX="^(feature|fix|docs|style|refactor|test|chore|ci|security|spike)/epic-([A-Z]{2,4})-([0-9]{4})-(.+)"
-
-    if [[ "$CURRENT_BRANCH" =~ $BRANCH_REGEX ]]; then
+    # Validate branch naming convention (shared rules: scripts/lib/branch-naming.sh)
+    if parse_branch_name "$CURRENT_BRANCH"; then
         echo -e "${GREEN}✅ Branch name follows convention: ${CURRENT_BRANCH}${NC}"
-        BRANCH_TYPE="${BASH_REMATCH[1]}"
-        EPIC_CODE="${BASH_REMATCH[2]}"
-        EPIC_NUM="${BASH_REMATCH[4]}"
-        EPIC_INFO="epic-${EPIC_CODE}-${BASH_REMATCH[3]}"
-
-        # Convert branch type to PR prefix
-        case "$BRANCH_TYPE" in
-          feature) PR_PREFIX="feat" ;;
-          fix) PR_PREFIX="fix" ;;
-          docs) PR_PREFIX="docs" ;;
-          style) PR_PREFIX="style" ;;
-          refactor) PR_PREFIX="refac" ;;
-          test) PR_PREFIX="test" ;;
-          chore) PR_PREFIX="chore" ;;
-          ci) PR_PREFIX="ci" ;;
-          *) PR_PREFIX="$BRANCH_TYPE" ;;
-        esac
-      
     else
         echo -e "${YELLOW}⚠️  Branch doesn't follow epic naming convention - PR check skipped${NC}"
-        echo -e "${BLUE}   Expected: type/epic-XXX-9999-milestone-behavior${NC}"
+        echo -e "${BLUE}   Expected: ${BRANCH_FORMAT_HELP}${NC}"
         echo -e "${BLUE}   Actual: $CURRENT_BRANCH${NC}"
     fi
 fi
@@ -129,7 +110,7 @@ if [[ -d "docs/prs" ]]; then
     CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "")
     if [[ "$CURRENT_BRANCH" != "main" ]] && [[ "$CURRENT_BRANCH" != "master" ]] && [[ -n "$CURRENT_BRANCH" ]]; then
       # Only check PR docs 
-      BRANCH_FILENAME=$(echo "$CURRENT_BRANCH" | sed 's/\//-/g')
+      BRANCH_FILENAME=$(basename "$(pr_doc_path "$CURRENT_BRANCH")" .md)
       if [[ -f "docs/prs/${BRANCH_FILENAME}.md" ]]; then
         echo -e "${GREEN}✅ Found PR documentation: ${BRANCH_FILENAME}.md${NC}"
 

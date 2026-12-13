@@ -8,7 +8,7 @@ name: 'Repository Validation'
 
 on:
   push:
-    branches: [ main, 'feature/**', 'fix/**', 'docs/**', 'chore/**' ]
+    branches: [ main, 'feature.*', 'fix.*', 'docs.*', 'chore.*', 'feature/**', 'fix/**', 'docs/**', 'chore/**' ]
   pull_request:
     branches: [ main ]
 

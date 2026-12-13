@@ -47,19 +47,19 @@ echo -e "${GREEN}✅ Not on protected branch${NC}"
 echo ""
 echo -e "${YELLOW}[2/6] Checking branch name convention...${NC}"
 
-# Valid branch types: feature, fix, docs, style, refactor, test, chore, ci
-BRANCH_REGEX="^(feature|fix|docs|style|refactor|test|chore|ci)/epic-[A-Z]{3}-[0-9]{4}-.+"
+# This file runs from .git/hooks, so locate the shared rules via the repo root
+source "$(git rev-parse --show-toplevel)/scripts/lib/branch-naming.sh"
 
-if ! [[ "$CURRENT_BRANCH" =~ $BRANCH_REGEX ]]; then
+if ! parse_branch_name "$CURRENT_BRANCH"; then
   echo -e "${RED}❌ ERROR: Branch name doesn't follow convention${NC}"
   echo ""
-  echo "Expected format: type/epic-XXX-9999-milestone-behavior"
-  echo "Valid types: feature, fix, docs, style, refactor, test, chore, ci"
+  echo "Expected format: ${BRANCH_FORMAT_HELP}"
+  echo "Valid types: ${BRANCH_TYPES//|/, }"
   echo ""
   echo "Examples:"
-  echo "  feature/epic-CLD-0013-cleanup-repository-housekeeping"
-  echo "  fix/epic-API-0042-auth-token-expiry-bug"
-  echo "  chore/epic-WEB-0015-deps-upgrade-typescript"
+  echo "  feature.epic-CCR-0002.canonical-frontend-demo"
+  echo "  fix.epic-API-0042.auth-token-expiry-bug"
+  echo "  chore.epic-TSE-9000.cleanup_security_docs"
   echo ""
   echo "Current branch: $CURRENT_BRANCH"
   echo ""
@@ -68,10 +68,6 @@ fi
 
 echo -e "${GREEN}✅ Branch name follows convention${NC}"
 
-# Extract epic info from branch name
-BRANCH_TYPE=$(echo "$CURRENT_BRANCH" | cut -d'/' -f1)
-EPIC_INFO=$(echo "$CURRENT_BRANCH" | grep -oE "epic-[A-Z]{3}-[0-9]{4}" || echo "")
-
 # ============================================================================
 # CHECK 3: Verify PR documentation exists
 # ============================================================================
@@ -79,11 +75,12 @@ echo ""
 echo -e "${YELLOW}[3/6] Checking for PR documentation...${NC}"
 
 # Look for PR file matching branch name (with slashes converted to dashes)
-BRANCH_FILENAME=$(echo "$CURRENT_BRANCH" | sed 's/\//-/g')
+EXPECTED_PR_FILE=$(pr_doc_path "$CURRENT_BRANCH")
+BRANCH_FILENAME=$(basename "$EXPECTED_PR_FILE" .md)
 PR_FILE=""
 
-if [[ -d "docs/prs" ]] && [[ -f "docs/prs/${BRANCH_FILENAME}.md" ]]; then
-  PR_FILE="docs/prs/${BRANCH_FILENAME}.md"
+if [[ -f "$EXPECTED_PR_FILE" ]]; then
+  PR_FILE="$EXPECTED_PR_FILE"
 fi
 
 if [[ -z "$PR_FILE" ]]; then

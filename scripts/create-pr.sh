@@ -4,6 +4,8 @@
 
 set -e
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/branch-naming.sh"
+
 # Colors
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -45,9 +47,9 @@ fi
 echo -e "${BLUE}Current branch: ${BRANCH}${NC}"
 
 # Check branch naming convention
-if ! [[ "$BRANCH" =~ ^(feature|fix|docs|style|refactor|test|chore|ci|security|spike)/epic-[A-Z]{3}-[0-9]{4}-.+ ]]; then
+if ! parse_branch_name "$BRANCH"; then
   echo -e "${YELLOW}⚠️  Warning: Branch name doesn't follow convention${NC}"
-  echo "Expected: type/epic-XXX-9999-milestone-behavior"
+  echo "Expected: ${BRANCH_FORMAT_HELP}"
   echo ""
   read -p "Continue anyway? (y/n) " -n 1 -r
   echo
@@ -108,44 +110,15 @@ echo ""
 # Format: {prefix}(epic-XXX-9999): {description}
 # Example: chore(epic-TSE-0001): add git quality standards infrastructure
 
-# Extract branch type
-BRANCH_TYPE="${BRANCH%%/*}"
-case "$BRANCH_TYPE" in
-  feature) PR_PREFIX="feat" ;;
-  fix) PR_PREFIX="fix" ;;
-  docs) PR_PREFIX="docs" ;;
-  style) PR_PREFIX="style" ;;
-  refactor) PR_PREFIX="refac" ;;
-  test) PR_PREFIX="test" ;;
-  chore) PR_PREFIX="chore" ;;
-  ci) PR_PREFIX="ci" ;;
-  security) PR_PREFIX="sec" ;;
-  spike) PR_PREFIX="spike" ;;
-  *) PR_PREFIX="$BRANCH_TYPE" ;;
-esac
-
-# Extract epic code (e.g., epic-TSE-0001 from feature/epic-TSE-0001-milestone-description)
-if [[ "$BRANCH" =~ (epic-[A-Z]{3}-[0-9]{4}) ]]; then
-  EPIC_CODE="${BASH_REMATCH[1]}"
-else
+# Derive title parts from the branch (shared rules: scripts/lib/branch-naming.sh)
+if [[ -z "$EPIC_INFO" ]]; then
   echo -e "${RED}❌ Error: Could not extract epic code from branch${NC}"
   echo "Branch: $BRANCH"
   exit 1
 fi
-
-# Extract description (everything after epic-XXX-9999-milestone-)
-# Example: feature/epic-TSE-0001-foundation-add-git-quality-standards
-# Should extract: "add git quality standards"
-BRANCH_SUFFIX="${BRANCH#*/epic-[A-Z][A-Z][A-Z]-[0-9][0-9][0-9][0-9]-}"
-
-# Try more robust extraction if the above didn't work
-if [[ "$BRANCH_SUFFIX" == "$BRANCH" ]]; then
-  # Fallback: extract everything after the epic pattern
-  BRANCH_SUFFIX=$(echo "$BRANCH" | sed -E 's|^[^/]+/epic-[A-Z]{3}-[0-9]{4}-[^-]+-||')
-fi
-
-# Convert dashes to spaces and clean up
-DESCRIPTION=$(echo "$BRANCH_SUFFIX" | sed 's/-/ /g')
+PR_PREFIX=$(pr_prefix_for_type "$BRANCH_TYPE")
+EPIC_CODE="$EPIC_INFO"
+DESCRIPTION=$(pr_description_from_scope "$BRANCH_SCOPE")
 
 # Construct conventional commit title
 PR_TITLE="${PR_PREFIX}(${EPIC_CODE}): ${DESCRIPTION}"

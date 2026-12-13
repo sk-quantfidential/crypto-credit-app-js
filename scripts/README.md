@@ -43,7 +43,7 @@ bash scripts/install-git-hooks.sh
 
 **What it validates**:
 1. Not pushing from protected branch (main/master)
-2. Branch name follows convention: `type/epic-XXX-9999-milestone-behavior`
+2. Branch name follows convention: `type.epic-XXX-9999.scope` (legacy `type/epic-XXX-9999-scope` still accepted)
 3. PR documentation exists in `docs/prs/`
 4. PR file has required sections (Summary, Testing, Changes)
 5. TODO.md was updated (if applicable)
@@ -61,12 +61,10 @@ bash scripts/install-git-hooks.sh
 
 **Customization Points**:
 
-1. **Project Code**: Change the project code pattern
-   ```bash
-   # Line 51: Update regex for your project codes
-   BRANCH_REGEX="^(feature|fix|docs|style|refactor|test|chore|ci)/epic-[A-Z]{3}-[0-9]{4}-.+"
-   # Change {3} to {2,4} for 2-4 letter codes
-   ```
+1. **Branch Convention**: Branch rules live in one place, `scripts/lib/branch-naming.sh`,
+   shared by `pre-push-hook.sh`, `validate-all.sh`, `create-pr.sh` and
+   `.github/workflows/pr-checks.yml`. Edit `BRANCH_TYPES` or the regexes in
+   `parse_branch_name` there, then run `bash scripts/tests/test-branch-naming.sh`.
 
 2. **PR Documentation Location**: Change where PR docs are stored
    ```bash
@@ -134,12 +132,7 @@ bash scripts/validate-repository.sh
    optional_docs=("TODO.md" "CLAUDE.md" "CONTRIBUTING.md")
    ```
 
-3. **Branch Convention**: Customize project code pattern
-   ```bash
-   # Line 88: Update branch name regex
-   BRANCH_REGEX="^(feature|fix|docs|style|refactor|test|chore|ci)/epic-[A-Z]{2,4}-[0-9]{4}-.+"
-   # Adjust {2,4} for your project code length
-   ```
+3. **Branch Convention**: See `scripts/lib/branch-naming.sh` (shared with `pre-push-hook.sh`)
 
 4. **Markdown Validation**: Add custom ignore patterns
    ```bash
@@ -168,7 +161,7 @@ name: Repository Validation
 
 on:
   push:
-    branches: [ main, 'feature/**' ]
+    branches: [ main, 'feature.*' ]
   pull_request:
     branches: [ main ]
 
@@ -249,7 +242,7 @@ templates/EXAMPLE_TEMPLATE.md
 **Problem**: Branch name is correct but hook rejects it
 
 **Solutions**:
-1. Check project code length in regex (lines 51, 88)
+1. Check the rules in `scripts/lib/branch-naming.sh` and run `bash scripts/tests/test-branch-naming.sh`
 2. Verify epic number format (4 digits)
 3. Check branch type spelling (must be exact)
 
@@ -268,8 +261,8 @@ templates/EXAMPLE_TEMPLATE.md
 
 **Solutions**:
 1. Create `docs/prs/` directory: `mkdir -p docs/prs`
-2. Add PR file: `cp template.md docs/prs/feature-epic-XXX-9999-title.md`
-3. Check filename matches pattern: `{prefix}-epic-XXX-9999-*.md`
+2. Add PR file named after the branch: `cp template.md docs/prs/feature.epic-XXX-9999.scope.md`
+3. Check the filename is exactly `docs/prs/<branch-name>.md` (legacy slash branches: `/` becomes `-`)
 4. Commit PR file before pushing
 
 ---
