@@ -1,28 +1,3 @@
-<!-- markdownlint-disable MD025 -->
-# Epic: TSE-9000 — Cleanup
-
-## Milestone: Recharts 3.11 tooltip types (`fix.epic-TSE-9000.recharts-3-11-tooltip-types`)
-
-Take Dependabot's recharts 3.3.0 → 3.11.3 bump (#37), which fails type-check because
-the Tooltip formatter's `name` is now `NameType | undefined`.
-
-### Task 1 — one commit: fix(epic-TSE-9000): bump recharts to 3.11.3 and accept its looser tooltip name type
-
-- [ ] Bump recharts to 3.11.3
-- [ ] Let the DrawdownLTVChart formatter infer `name` from Recharts
-- [ ] Type-check and tests pass
-
-### Finalise milestone: docs(epic-TSE-9000): add PR doc and archive the recharts milestone
-
-- [ ] Format all files
-- [ ] Fix all lint errors
-- [ ] Confirm full test suite passes
-- [ ] Write PR document at `docs/prs/fix.epic-TSE-9000.recharts-3-11-tooltip-types.md`
-- [ ] Archive completed tasks from `TODO.md` to `TODO-HISTORY.md`
-- [ ] Run `scripts/validate-all.sh` and confirm it passes
-
----
-
 # Risk Engine JS - TODO & Progress Tracker
 
 ## Project Status: ✅ MVP COMPLETE
