@@ -47,6 +47,7 @@ jobs:
             sbom.spdx.sha256
           retention-days: 90
 
+      # Fails the job on any High or Critical vulnerability; later steps still upload results.
       - name: Grype scan (JSON + SARIF)
         env:
           # Pinned by digest; bump version and digest together
@@ -55,8 +56,7 @@ jobs:
           docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
             sbom:sbom.spdx.json -o json > grype.json
           docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
-            sbom:sbom.spdx.json -o sarif > grype.sarif
-        continue-on-error: true
+            sbom:sbom.spdx.json -o sarif --fail-on high > grype.sarif
 
       - name: Upload Grype artifacts
         if: always()

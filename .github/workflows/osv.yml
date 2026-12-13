@@ -33,16 +33,20 @@ jobs:
           # Pinned by digest; bump version and digest together
           OSV_IMAGE: ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
         run: |
-          docker run --rm -v "$PWD:/workspace" -w /workspace "$OSV_IMAGE" \
-            scan source -r . --format sarif --output-file osv.sarif || true
-        continue-on-error: true
+          # Exit 1 means vulnerabilities were found (gated below); anything else is a scan error.
+          for fmt in sarif json; do
+            docker run --rm -v "$PWD:/workspace" -w /workspace "$OSV_IMAGE" \
+              scan source -r . --format "$fmt" --output-file "osv.$fmt" || [ $? -eq 1 ]
+          done
 
       - name: Upload OSV results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: osv-results
-          path: osv.sarif
+          path: |
+            osv.sarif
+            osv.json
           retention-days: 30
 
       # Fork PRs get a read-only token and cannot upload; their findings stay in the artifact.
@@ -52,3 +56,13 @@ jobs:
         with:
           sarif_file: osv.sarif
           category: osv-scanner
+
+      - name: Fail on high-severity vulnerabilities (CVSS >= 7.0)
+        run: |
+          high='[.results[]?.packages[] | .package as $p | .groups[]
+            | select((.max_severity // "") != "" and (.max_severity | tonumber) >= 7)
+            | "\($p.name)@\($p.version): \(.ids | join(", ")) (CVSS \(.max_severity))"]'
+          n=$(jq "$high | length" osv.json)
+          echo "OSV findings with CVSS >= 7.0: $n"
+          jq -r "$high[] | \"::error::\" + ." osv.json
+          [ "$n" -eq 0 ]
