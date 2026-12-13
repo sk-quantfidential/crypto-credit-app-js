@@ -228,14 +228,13 @@ if command -v markdownlint &> /dev/null; then
       MARKDOWNLINT_CONFIG="--config .markdownlint.json"
     fi
 
-    MARKDOWN_ERRORS=$(echo "$MARKDOWN_FILES" | xargs markdownlint $MARKDOWNLINT_CONFIG 2>&1 || true)
-
-    if [[ -n "$MARKDOWN_ERRORS" ]]; then
-      echo -e "${RED}❌ Markdown linting errors found${NC}"
-      echo "$MARKDOWN_ERRORS" | head -10
-      VALIDATION_ERRORS=$((VALIDATION_ERRORS + 1))
-    else
+    # Judge by exit code: markdownlint-cli2 prints a banner even when clean
+    if MARKDOWN_OUTPUT=$(echo "$MARKDOWN_FILES" | xargs markdownlint $MARKDOWNLINT_CONFIG 2>&1); then
       echo -e "${GREEN}✅ All markdown files valid${NC}"
+    else
+      echo -e "${RED}❌ Markdown linting errors found${NC}"
+      echo "$MARKDOWN_OUTPUT" | grep -v -E '^(markdownlint-cli2 v|Finding: |Linting: )' | head -10
+      VALIDATION_ERRORS=$((VALIDATION_ERRORS + 1))
     fi
   fi
 else
