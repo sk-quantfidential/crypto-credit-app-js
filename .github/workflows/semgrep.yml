@@ -28,18 +28,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run Semgrep (OSS rules + custom)
-        uses: returntocorp/semgrep-action@v1
-        with:
-          config: >-
-            p/ci
-            p/javascript
-            p/owasp-top-ten
-            .semgrep/custom.yml
-          generateSarif: true
-          publishToken: ''
-          auditOn: push
-        continue-on-error: true
+      # Semgrep CE CLI in the official image (semgrep-action is deprecated).
+      # Without --error, findings don't fail the job; scan errors do.
+      - name: Run Semgrep (registry rules + custom)
+        env:
+          # Pinned by digest; bump version and digest together
+          SEMGREP_IMAGE: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off \
+              --config p/ci \
+              --config p/javascript \
+              --config p/owasp-top-ten \
+              --config .semgrep/custom.yml \
+              --sarif-output=semgrep.sarif
 
       - name: Upload Semgrep SARIF artifact
         if: always()

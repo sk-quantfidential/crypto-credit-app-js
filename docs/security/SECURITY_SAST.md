@@ -20,7 +20,7 @@ How to validate
 4. Review `semgrep.sarif` and CodeQL results in the Security tab.
 
 Local (optional)
-- Semgrep via Docker: `docker run --rm -v "$PWD:/src" returntocorp/semgrep semgrep --config p/ci --config p/javascript --config p/owasp-top-ten --config .semgrep/custom.yml --error --json --output semgrep.json`
+- Semgrep via Docker (same image and rules as CI): `docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.189.0 semgrep scan --metrics=off --config p/ci --config p/javascript --config p/owasp-top-ten --config .semgrep/custom.yml --json --output semgrep.json`
 - CodeQL local runs require GitHub CLI setup; prefer CI for simplicity.
 
 Next steps
