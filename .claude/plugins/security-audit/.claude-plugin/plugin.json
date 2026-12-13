@@ -28,9 +28,9 @@
     "RUNNER": "ubuntu-latest",
     "NODE_VERSION": "lts/*",
     "PACKAGE_MANAGER": "npm",
-    "SECURITY_TEAM": "@Corprime/security",
-    "MAINTAINERS_TEAM": "@Corprime/maintainers",
-    "REPO_OWNER": "Corprime",
+    "SECURITY_TEAM": "@sk-quantfidential",
+    "MAINTAINERS_TEAM": "@sk-quantfidential",
+    "REPO_OWNER": "sk-quantfidential",
     "REPO_NAME": "risk-engine-js"
   },
 
@@ -245,7 +245,7 @@
     "commitPattern": "security(TSE-0002/{phase}): {message}",
     "mergeStrategy": "squash",
     "requiresReview": true,
-    "reviewers": ["@Corprime/security"]
+    "reviewers": ["@sk-quantfidential"]
   },
 
   "compliance": {

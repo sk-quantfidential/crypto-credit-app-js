@@ -2,7 +2,7 @@ name: OSV Dependency Scan
 
 on:
   push:
-    branches: [ main, "security/**", "deploy/**" ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -14,7 +14,6 @@ concurrency:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   scan:
@@ -22,18 +21,22 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run OSV-Scanner
+        env:
+          # Pinned by digest; bump version and digest together
+          OSV_IMAGE: ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
         run: |
-          docker run --rm -v "$PWD:/workspace" -w /workspace \
-            ghcr.io/google/osv-scanner:latest -r . \
-            --format json --output osv.results.json || true
+          docker run --rm -v "$PWD:/workspace" -w /workspace "$OSV_IMAGE" \
+            scan source -r . --format json --output-file osv.results.json || true
         continue-on-error: true
 
       - name: Upload OSV results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: osv-results
           path: osv.results.json

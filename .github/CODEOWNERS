@@ -1,7 +1,2 @@
-# Default code owners (update to your actual GitHub team or users)
-# Example: @your-org/maintainers or @your-user
-*       @your-org/maintainers
-
-# Optional: narrow ownership for infra and docs
-infra/  @your-org/devops
-docs/   @your-org/security
+# Code owners. The repo is on a personal account, so GitHub teams can't be used.
+*       @sk-quantfidential

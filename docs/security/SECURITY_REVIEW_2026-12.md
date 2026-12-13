@@ -540,3 +540,36 @@ The audit plan marks Phases 0–5 as COMPLETED. That overstates their effect.
 5. **Docs:** correct the audit plan statuses and the drift in F-27 once the
    controls they describe actually work. SBOM attestation (F-20) and the
    Semgrep rule upgrades (F-21) can wait until the backend arrives (CCR-0003).
+
+## Remediation status
+
+Updated 2026-12-13.
+
+**Repository settings (changed directly on GitHub):**
+
+- F-09: Dependabot alerts and Dependabot security updates are enabled.
+- F-18: Secret-scanning non-provider patterns and validity checks could not be
+  enabled. GitHub accepted the request, but they stay disabled on this
+  personal-account repo; they appear to need GitHub Secret Protection.
+
+**Branch `fix.epic-TSE-0002.security-review-remediation`:**
+
+- npm audit gate: high/critical production advisories cleared with
+  `npm audit fix` (next 16.5.1, sharp 0.35.6, postcss 8.5.23).
+- F-03: all actions pinned to full commit SHAs. The repo policy requiring SHA
+  pins is still to be enabled, after merge.
+- F-04: no `${{ }}` expressions remain in any `run:` script.
+- F-05: gitleaks-action v3.
+- F-07: CODEOWNERS names `@sk-quantfidential`.
+- F-09: Dependabot covers `github-actions`, and both ecosystems have a cooldown.
+- F-11: Semgrep runs from the pinned official image.
+- F-13: CI uses Node 24 via `.nvmrc`, and `engines` is set.
+- F-14: explicit least-privilege `permissions` in every workflow, and
+  `persist-credentials: false` on every checkout.
+- F-15: scanner images pinned by version and digest, and actions at current
+  majors.
+- F-22: stale `security/**` and `deploy/**` push filters removed.
+- F-24: zizmor workflow, reporting to the Security tab.
+
+**Still open:** F-01, F-02, F-06, F-08, F-10, F-12, F-16, F-17, F-18 (docs, and the
+unavailable settings), F-19 to F-21, F-23, and F-25 to F-28.

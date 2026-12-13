@@ -2,6 +2,9 @@
   "name": "crypto-loan-risk-engine",
   "version": "1.0.0",
   "description": "Crypto Loan Risk Engine - Crypto Loan Risk Management System",
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
@@ -13,7 +16,7 @@
     "test:coverage": "jest --coverage",
     "sbom:syft": "syft dir:. -o spdx-json=sbom.spdx.json",
     "scan:grype": "grype sbom:sbom.spdx.json -o table",
-    "scan:osv": "osv-scanner -r . || true",
+    "scan:osv": "osv-scanner scan source -r . || true",
     "secrets:scan": "gitleaks detect --no-banner --redact --report-format json --report-path gitleaks-local.json --verbose --config .gitleaks.toml",
     "secrets:staged": "gitleaks protect --staged --no-banner --redact --verbose --config .gitleaks.toml",
     "secrets:install-hook": "sh scripts/install-gitleaks-hook.sh"

@@ -10,7 +10,7 @@ Tooling
 - OSV-Scanner: scans source and manifests against OSV advisories.
 
 CI Setup (already added)
-- `.github/workflows/sbom.yml` (Syft + Grype + artifact upload + SARIF): runs on pushes to `main`, `security/**`, `deploy/**` and PRs to `main`.
+- `.github/workflows/sbom.yml` (Syft + Grype + artifact upload + SARIF): runs on pushes and PRs to `main`.
 - `.github/workflows/osv.yml` (OSV-Scanner + artifact upload): same triggers as above.
 
 Local Usage (optional)

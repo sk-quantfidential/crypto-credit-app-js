@@ -2,7 +2,7 @@ name: SBOM Build & Grype Scan
 
 on:
   push:
-    branches: [ main, "security/**", "deploy/**" ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -21,10 +21,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Generate SBOM (Syft)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           artifact-name: sbom.spdx.json
           format: spdx-json
@@ -34,7 +36,7 @@ jobs:
         run: sha256sum sbom.spdx.json > sbom.spdx.sha256
 
       - name: Upload SBOM artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: |
@@ -43,16 +45,19 @@ jobs:
           retention-days: 90
 
       - name: Grype scan (JSON + SARIF)
+        env:
+          # Pinned by digest; bump version and digest together
+          GRYPE_IMAGE: anchore/grype:v0.122.1@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c
         run: |
-          docker run --rm -v "$PWD:/work" -w /work anchore/grype:latest \
+          docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
             sbom:sbom.spdx.json -o json > grype.json
-          docker run --rm -v "$PWD:/work" -w /work anchore/grype:latest \
+          docker run --rm -v "$PWD:/work" -w /work "$GRYPE_IMAGE" \
             sbom:sbom.spdx.json -o sarif > grype.sarif
         continue-on-error: true
 
       - name: Upload Grype artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: grype
           path: |
