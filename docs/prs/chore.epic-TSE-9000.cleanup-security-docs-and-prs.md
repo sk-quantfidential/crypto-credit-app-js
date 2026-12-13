@@ -49,6 +49,8 @@ changes.
 - **`validate-all.sh`**: the markdown check now uses markdownlint's exit code.
   `markdownlint-cli2` always prints a banner, so the check could never pass before.
 - **`TODO.md` / `TODO-HISTORY.md`**: milestone tracked, then archived.
+- **Removed `CLAUDE-1.md` and `.safe-backup/CLAUDE.md`**: identical stale copies that described
+  a different app and pointed at skill files that no longer exist.
 
 ## Testing
 
