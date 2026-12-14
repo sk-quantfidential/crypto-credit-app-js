@@ -265,7 +265,7 @@ describe('CryptoAsset Value Object', () => {
 
       expect(json).toEqual({
         type: 'BTC',
-        amount: 1.5,
+        amount: '1.50000000',
       });
     });
 
@@ -275,7 +275,7 @@ describe('CryptoAsset Value Object', () => {
 
       expect(json).toEqual({
         type: 'ETH',
-        amount: 10.0,
+        amount: '10.00000000',
       });
     });
 
@@ -285,7 +285,7 @@ describe('CryptoAsset Value Object', () => {
 
       expect(json).toEqual({
         type: 'SOL',
-        amount: 500.0,
+        amount: '500.00000000',
       });
     });
 

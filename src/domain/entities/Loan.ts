@@ -6,6 +6,7 @@
 import { CryptoAsset, AssetType } from '../value-objects/CryptoAsset';
 import { CreditRating, RatingTier } from '../value-objects/CreditRating';
 import { Money } from '../value-objects/Money';
+import { DecimalString } from '../value-objects/Decimal';
 
 export interface LoanTerms {
   principalUSD: number;
@@ -155,13 +156,14 @@ export class Loan {
     return z > 0 ? 1 - prob : prob;
   }
 
-  static fromJSON(data: LoanJSON): Loan {
+  /** Accepts current JSON (decimal strings) and legacy JSON saved with numeric amounts. */
+  static fromJSON(data: LoanJSONInput): Loan {
     return new Loan(
       data.id,
       data.borrowerName,
       CreditRating.fromJSON(data.borrowerRating),
       {
-        principalUSD: data.terms.principalUSD,
+        principalUSD: new Money(data.terms.principalUSD).amountUSD,
         lendingRate: data.terms.lendingRate,
         costOfCapital: data.terms.costOfCapital,
         tenor: data.terms.tenor,
@@ -179,7 +181,11 @@ export class Loan {
       borrowerName: this.borrowerName,
       borrowerRating: this.borrowerRating.toJSON(),
       terms: {
-        ...this.terms,
+        // Amounts are persisted and sent as decimal strings, never JS numbers.
+        principalUSD: new Money(this.terms.principalUSD).toDecimalString() as DecimalString,
+        lendingRate: this.terms.lendingRate,
+        costOfCapital: this.terms.costOfCapital,
+        tenor: this.terms.tenor,
         rollDate: this.terms.rollDate.toISOString(),
       },
       collateral: this.collateral.toJSON(),
@@ -191,3 +197,9 @@ export class Loan {
 
 /** Serialised form of a Loan, as produced by `Loan.toJSON()`. */
 export type LoanJSON = ReturnType<Loan['toJSON']>;
+
+/** What `Loan.fromJSON` reads: current JSON, or proof-of-concept JSON with numeric amounts. */
+export type LoanJSONInput = Omit<LoanJSON, 'terms' | 'collateral'> & {
+  terms: Omit<LoanJSON['terms'], 'principalUSD'> & { principalUSD: DecimalString | number };
+  collateral: { type: string; amount: DecimalString | number };
+};

@@ -357,7 +357,7 @@ describe('Portfolio Entity', () => {
       const json = portfolio.toJSON();
 
       expect(json.loans).toHaveLength(4);
-      expect(json.riskCapitalUSD).toBe(10000000);
+      expect(json.riskCapitalUSD).toBe('10000000.00');
       expect(json.loans[0].id).toBe('BTC-001');
     });
 
@@ -368,6 +368,34 @@ describe('Portfolio Entity', () => {
       expect(deserialized.loans).toHaveLength(4);
       expect(deserialized.riskCapitalUSD).toBe(10000000);
       expect(deserialized.loans[0].id).toBe('BTC-001');
+    });
+
+    it('should write every amount as a decimal string, never a number', () => {
+      const text = JSON.stringify(portfolio.toJSON());
+      const parsed = JSON.parse(text);
+
+      expect(typeof parsed.riskCapitalUSD).toBe('string');
+      for (const loan of parsed.loans) {
+        expect(typeof loan.terms.principalUSD).toBe('string');
+        expect(typeof loan.collateral.amount).toBe('string');
+      }
+    });
+
+    it('should still read legacy JSON saved with numeric amounts', () => {
+      const current = portfolio.toJSON();
+      const legacy = {
+        riskCapitalUSD: 10000000,
+        loans: current.loans.map((loan) => ({
+          ...loan,
+          terms: { ...loan.terms, principalUSD: Number(loan.terms.principalUSD) },
+          collateral: { ...loan.collateral, amount: Number(loan.collateral.amount) },
+        })),
+      };
+      const deserialized = Portfolio.fromJSON(legacy);
+
+      expect(deserialized.riskCapitalUSD).toBe(10000000);
+      expect(deserialized.loans[0].terms.principalUSD).toBe(portfolio.loans[0].terms.principalUSD);
+      expect(deserialized.loans[0].collateral.amount).toBe(portfolio.loans[0].collateral.amount);
     });
 
     it('should roundtrip through JSON', () => {
