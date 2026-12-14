@@ -34,11 +34,11 @@ describe('outbound-allowlist', () => {
   });
 
   describe('isAllowedUrl', () => {
-    it('should allow configured base URL from environment', () => {
+    it('should allow configured base URL from environment', async () => {
       process.env.NEXT_PUBLIC_API_BASE_URL = 'https://api.example.com';
       // Re-import to pick up env changes
       jest.resetModules();
-      const { isAllowedUrl: isAllowed } = require('../outbound-allowlist');
+      const { isAllowedUrl: isAllowed } = await import('../outbound-allowlist');
 
       expect(isAllowed('https://api.example.com/data')).toBe(true);
     });

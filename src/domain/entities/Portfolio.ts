@@ -3,7 +3,7 @@
  * Aggregate root representing the entire loan portfolio
  */
 
-import { Loan, LoanMetrics } from './Loan';
+import { Loan, LoanJSON, LoanMetrics } from './Loan';
 import { AssetType } from '../value-objects/CryptoAsset';
 
 export interface PortfolioMetrics {
@@ -102,7 +102,7 @@ export class Portfolio {
   }
 
   private calculateAssetConcentration(
-    loanMetrics: any[],
+    loanMetrics: Array<{ loan: Loan; collateralValue: number }>,
     totalCollateralValue: number
   ): Record<AssetType, number> {
     const concentration: Record<AssetType, number> = {
@@ -185,9 +185,9 @@ export class Portfolio {
     });
   }
 
-  static fromJSON(data: any): Portfolio {
+  static fromJSON(data: PortfolioJSON): Portfolio {
     return new Portfolio(
-      data.loans.map((loanData: any) => Loan.fromJSON(loanData)),
+      data.loans.map((loanData) => Loan.fromJSON(loanData)),
       data.riskCapitalUSD
     );
   }
@@ -198,4 +198,10 @@ export class Portfolio {
       riskCapitalUSD: this.riskCapitalUSD,
     };
   }
+}
+
+/** Serialised form of a Portfolio, as produced by `Portfolio.toJSON()`. */
+export interface PortfolioJSON {
+  loans: LoanJSON[];
+  riskCapitalUSD: number;
 }

@@ -160,6 +160,9 @@ jobs:
 
         echo "✅ Type checking passed"
 
+    - name: Run unit tests
+      run: npm test -- --ci
+
   lint:
     name: 'Linting'
     runs-on: ubuntu-latest
@@ -192,10 +195,7 @@ jobs:
 
         # Check if lint script exists
         if grep -q '"lint"' package.json; then
-          npm run lint || {
-            echo "⚠️  Linting found issues (not blocking)"
-            exit 0
-          }
+          npm run lint
         else
           echo "⚠️  No lint command found in package.json"
           echo "   Skipping linting"

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { AssetType } from '@/domain/value-objects/CryptoAsset';
 
 interface PriceEditModalProps {
@@ -14,12 +14,17 @@ export function PriceEditModal({ currentPrices, isOpen, onClose, onSave }: Price
   const [prices, setPrices] = useState(currentPrices);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  // Reset the form when the modal opens or the prices change (adjust state during render).
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  const [prevPrices, setPrevPrices] = useState(currentPrices);
+  if (isOpen !== prevOpen || currentPrices !== prevPrices) {
+    setPrevOpen(isOpen);
+    setPrevPrices(currentPrices);
     if (isOpen) {
       setPrices(currentPrices);
       setErrors({});
     }
-  }, [isOpen, currentPrices]);
+  }
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};

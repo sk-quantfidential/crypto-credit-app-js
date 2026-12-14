@@ -72,10 +72,11 @@ export function MarketDataProvider({ children }: { children: React.ReactNode }) 
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
   const [isLive, setIsLive] = useState(false);
 
-  // Infrastructure Layer (adapters)
-  const marketDataServiceRef = useRef<MarketDataService | null>(null);
-  const repositoryRef = useRef<LocalStorageRepository | null>(null);
-  const scenarioServiceRef = useRef<ScenarioService | null>(null);
+  // Infrastructure Layer (adapters): created once, on first render, and stable afterwards.
+  // Held in state (not refs) so the context value never exposes a null adapter.
+  const [marketDataService] = useState(() => new MarketDataService());
+  const [repository] = useState(() => new LocalStorageRepository());
+  const [scenarioService] = useState(() => new ScenarioService());
 
   // Application Layer (use cases)
   const loadPortfolioUseCaseRef = useRef<LoadPortfolioUseCase | null>(null);
@@ -90,42 +91,31 @@ export function MarketDataProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Initialize infrastructure adapters
-    if (!marketDataServiceRef.current) {
-      marketDataServiceRef.current = new MarketDataService();
-    }
-    if (!repositoryRef.current) {
-      repositoryRef.current = new LocalStorageRepository();
-    }
-    if (!scenarioServiceRef.current) {
-      scenarioServiceRef.current = new ScenarioService();
-    }
-
     // Initialize use cases (Dependency Injection)
     if (!loadPortfolioUseCaseRef.current) {
       loadPortfolioUseCaseRef.current = new LoadPortfolioUseCase(
-        repositoryRef.current
+        repository
       );
     }
     if (!loadDemoPortfolioUseCaseRef.current) {
       loadDemoPortfolioUseCaseRef.current = new LoadDemoPortfolioUseCase(
-        repositoryRef.current
+        repository
       );
     }
     if (!updateLoanUseCaseRef.current) {
       updateLoanUseCaseRef.current = new UpdateLoanUseCase(
-        repositoryRef.current
+        repository
       );
     }
     if (!updatePricesUseCaseRef.current) {
       updatePricesUseCaseRef.current = new UpdateMarketPricesUseCase(
-        marketDataServiceRef.current
+        marketDataService
       );
     }
     if (!importCSVUseCaseRef.current) {
       importCSVUseCaseRef.current = new ImportCSVDataUseCase(
-        marketDataServiceRef.current,
-        marketDataServiceRef.current // Also implements IPriceHistoryService
+        marketDataService,
+        marketDataService // Also implements IPriceHistoryService
       );
     }
 
@@ -146,17 +136,17 @@ export function MarketDataProvider({ children }: { children: React.ReactNode }) 
     }
 
     // Get initial market snapshot
-    const initialSnapshot = marketDataServiceRef.current.getCurrentSnapshot();
+    const initialSnapshot = marketDataService.getCurrentSnapshot();
     setMarketData(initialSnapshot);
-  }, []);
+  }, [repository, marketDataService]);
 
   // Real-time price updates via simulated SSE
   useEffect(() => {
-    if (!isLive || !marketDataServiceRef.current) return;
+    if (!isLive) return;
 
     // Simulate price ticks every 2 seconds
     intervalRef.current = setInterval(() => {
-      const snapshot = marketDataServiceRef.current!.simulateTick();
+      const snapshot = marketDataService.simulateTick();
       setMarketData(snapshot);
     }, 2000);
 
@@ -165,7 +155,7 @@ export function MarketDataProvider({ children }: { children: React.ReactNode }) 
         clearInterval(intervalRef.current);
       }
     };
-  }, [isLive]);
+  }, [isLive, marketDataService]);
 
   const toggleLive = () => {
     setIsLive(prev => !prev);
@@ -231,9 +221,9 @@ export function MarketDataProvider({ children }: { children: React.ReactNode }) 
     marketData,
     portfolio,
     // Expose port interfaces only (hide concrete Infrastructure types)
-    marketDataProvider: marketDataServiceRef.current!,
-    portfolioRepository: repositoryRef.current!,
-    scenarioService: scenarioServiceRef.current!,
+    marketDataProvider: marketDataService,
+    portfolioRepository: repository,
+    scenarioService: scenarioService,
     isLive,
     toggleLive,
     refreshPortfolio,

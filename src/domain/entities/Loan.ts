@@ -155,7 +155,7 @@ export class Loan {
     return z > 0 ? 1 - prob : prob;
   }
 
-  static fromJSON(data: any): Loan {
+  static fromJSON(data: LoanJSON): Loan {
     return new Loan(
       data.id,
       data.borrowerName,
@@ -188,3 +188,6 @@ export class Loan {
     };
   }
 }
+
+/** Serialised form of a Loan, as produced by `Loan.toJSON()`. */
+export type LoanJSON = ReturnType<Loan['toJSON']>;

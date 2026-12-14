@@ -22,18 +22,18 @@ const navItems: NavItem[] = [
 
 export function Navigation() {
   const pathname = usePathname();
-  const [currentTime, setCurrentTime] = useState<string>('--:--:--');
-  const [mounted, setMounted] = useState(false);
+  // Null until the first client-side tick, so server and client render the same markup.
+  const [currentTime, setCurrentTime] = useState<string | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-    setCurrentTime(new Date().toLocaleTimeString('en-US', { hour12: false }));
+    const tick = () => setCurrentTime(new Date().toLocaleTimeString('en-US', { hour12: false }));
+    const timeout = setTimeout(tick, 0);
+    const interval = setInterval(tick, 1000);
 
-    const interval = setInterval(() => {
-      setCurrentTime(new Date().toLocaleTimeString('en-US', { hour12: false }));
-    }, 1000);
-
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+    };
   }, []);
 
   return (
@@ -79,7 +79,7 @@ export function Navigation() {
               <span className="status-indicator status-healthy"></span>
               <span className="text-xs font-mono text-text-secondary">SYSTEM ONLINE</span>
             </div>
-            {mounted && (
+            {currentTime !== null && (
               <div className="text-xs font-mono text-text-muted">
                 {currentTime}
               </div>

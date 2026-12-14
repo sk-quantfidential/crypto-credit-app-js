@@ -34,8 +34,8 @@ describe('MarketDataProvider', () => {
         const { result } = renderHook(() => useMarketData());
         // This should throw, so we shouldn't reach here
         expect(true).toBe(false);
-      } catch (error: any) {
-        expect(error.message).toBe('useMarketData must be used within MarketDataProvider');
+      } catch (error: unknown) {
+        expect((error as Error).message).toBe('useMarketData must be used within MarketDataProvider');
       }
 
       console.error = originalError;
@@ -328,7 +328,7 @@ describe('MarketDataProvider', () => {
     it('should not crash during server-side rendering', () => {
       // Mock window as undefined to simulate SSR
       const originalWindow = global.window;
-      // @ts-ignore
+      // @ts-expect-error -- window is not optional in the DOM typings; deleting it simulates SSR
       delete global.window;
 
       const { result } = renderHook(() => useMarketData(), {
@@ -339,7 +339,7 @@ describe('MarketDataProvider', () => {
       expect(result.current).toBeDefined();
 
       // Restore window
-      global.window = originalWindow as any;
+      global.window = originalWindow;
     });
   });
 

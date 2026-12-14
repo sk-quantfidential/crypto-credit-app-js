@@ -2,6 +2,7 @@
 
 import { useMarketData } from '@/components/common/MarketDataProvider';
 import { useMemo } from 'react';
+import type { Loan } from '@/domain/entities/Loan';
 import { addDays, format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay } from 'date-fns';
 
 export default function CalendarPage() {
@@ -15,11 +16,14 @@ export default function CalendarPage() {
   // Collect loan events
   const events = useMemo(() => {
     if (!portfolio) return [];
+    const now = new Date();
+    const monthStart = startOfMonth(now);
+    const monthEnd = endOfMonth(now);
 
     const allEvents: Array<{
       date: Date;
       type: 'roll' | 'interest' | 'origination';
-      loan: any;
+      loan: Loan;
     }> = [];
 
     portfolio.loans.forEach(loan => {
@@ -44,7 +48,7 @@ export default function CalendarPage() {
     });
 
     return allEvents;
-  }, [portfolio, monthStart, monthEnd]);
+  }, [portfolio]);
 
   const getEventsForDay = (day: Date) => {
     return events.filter(event => isSameDay(event.date, day));
