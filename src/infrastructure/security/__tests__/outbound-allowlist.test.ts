@@ -34,11 +34,11 @@ describe('outbound-allowlist', () => {
   });
 
   describe('isAllowedUrl', () => {
-    it('should allow configured base URL from environment', () => {
+    it('should allow configured base URL from environment', async () => {
       process.env.NEXT_PUBLIC_API_BASE_URL = 'https://api.example.com';
       // Re-import to pick up env changes
       jest.resetModules();
-      const { isAllowedUrl: isAllowed } = require('../outbound-allowlist');
+      const { isAllowedUrl: isAllowed } = await import('../outbound-allowlist');
 
       expect(isAllowed('https://api.example.com/data')).toBe(true);
     });
@@ -69,10 +69,12 @@ describe('outbound-allowlist', () => {
       expect(isAllowedUrl('https://api.example.com/admin/secret')).toBe(true);
     });
 
-    it('should allow exact hostname match regardless of protocol', () => {
+    it('should allow an allowed host over HTTPS only (PSAS P9, V-10)', () => {
       addAllowedHost('api.example.com');
-      expect(isAllowedUrl('http://api.example.com')).toBe(true);
       expect(isAllowedUrl('https://api.example.com')).toBe(true);
+      expect(isAllowedUrl('http://api.example.com')).toBe(false);
+      expect(isAllowedUrl('ws://api.example.com')).toBe(false);
+      expect(() => assertAllowedUrl('http://api.example.com')).toThrow();
     });
   });
 

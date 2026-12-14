@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Portfolio } from '@/domain/entities/Portfolio';
+import { Portfolio, PortfolioMetrics } from '@/domain/entities/Portfolio';
 import { IScenarioService, ScenarioParameters } from '@/application/ports/IScenarioService';
 import { AssetType } from '@/domain/value-objects/CryptoAsset';
 
@@ -15,7 +15,7 @@ interface ScenarioComparisonProps {
 interface ScenarioMetrics {
   scenarioName: string;
   stressedPrices: Record<AssetType, number>;
-  portfolioMetrics: any;
+  portfolioMetrics: PortfolioMetrics;
   totalExpectedLoss: number;
   totalRevenue: number;
   netReturn: number;

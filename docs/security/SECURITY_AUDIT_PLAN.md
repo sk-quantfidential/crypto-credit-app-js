@@ -18,7 +18,8 @@ Evidence:
 
 ## Phase 2 — SAST
 - CodeQL (JS/TS) + Semgrep (security suite + custom rules for: eval/new Function/child_process/vm, obfuscation markers, outbound host allowlist).
-- ESLint security rules.
+- ESLint (Next.js core-web-vitals + TypeScript flat config) is a blocking CI gate. There is no
+  `eslint-plugin-security`; the security patterns are covered by the Semgrep custom rules.
 Status: COMPLETED
 Evidence:
 - CI workflow `.github/workflows/semgrep.yml`; CodeQL via GitHub default setup (the original

@@ -17,7 +17,7 @@ export function PDCurveChart({ portfolio, scenarioService, selectedScenarios }: 
 
     // Calculate average PD for each scenario at each horizon
     const data = horizons.map(days => {
-      const point: any = { days };
+      const point: { days: number } & Record<string, number> = { days };
 
       selectedScenarios.forEach(scenarioId => {
         const scenario = scenarioService.getScenario(scenarioId);
@@ -90,7 +90,7 @@ export function PDCurveChart({ portfolio, scenarioService, selectedScenarios }: 
                 fontFamily: 'monospace',
                 fontSize: '12px',
               }}
-              formatter={(value: any) => `${value.toFixed(3)}%`}
+              formatter={(value) => (typeof value === 'number' ? `${value.toFixed(3)}%` : String(value))}
             />
             <Legend
               wrapperStyle={{ fontFamily: 'monospace', fontSize: '12px' }}

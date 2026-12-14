@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Loan } from '@/domain/entities/Loan';
 import { AssetType, CryptoAsset } from '@/domain/value-objects/CryptoAsset';
 import { CreditRating, RatingTier } from '@/domain/value-objects/CreditRating';
@@ -24,7 +24,13 @@ export function LoanEditModal({ loan, isOpen, onClose, onSave }: LoanEditModalPr
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  // Reset the form when the modal opens or the loan changes (adjust state during render,
+  // not in an effect, to avoid a cascading re-render).
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  const [prevLoan, setPrevLoan] = useState(loan);
+  if (isOpen !== prevOpen || loan !== prevLoan) {
+    setPrevOpen(isOpen);
+    setPrevLoan(loan);
     if (isOpen) {
       setFormData({
         borrowerName: loan.borrowerName,
@@ -36,7 +42,7 @@ export function LoanEditModal({ loan, isOpen, onClose, onSave }: LoanEditModalPr
       });
       setErrors({});
     }
-  }, [isOpen, loan]);
+  }
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};

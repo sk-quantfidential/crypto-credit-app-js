@@ -2,7 +2,6 @@
  * Outbound Host Allowlist Utility
  * Epic: TSE-0002 - Security Hardening and Audit Framework
  * Phase: Phase 5 - Backdoor Reconnaissance
- * Generated: {{DATE}}
  *
  * Centralized enforcement of approved external hosts.
  * Prevents unauthorized external API calls and data exfiltration.
@@ -61,6 +60,10 @@ knownSafeDomains.forEach(host => allowedHosts.add(host));
 export function isAllowedUrl(url: string | URL): boolean {
   try {
     const urlObj = typeof url === 'string' ? new URL(url) : url;
+    // HTTPS only (PSAS P9, finding V-10): plain http is never allowed, even to an allowed host.
+    if (urlObj.protocol !== 'https:') {
+      return false;
+    }
     return allowedHosts.has(urlObj.hostname);
   } catch {
     return false;  // Invalid URL

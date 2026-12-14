@@ -3,6 +3,11 @@
  * Represents supported collateral asset types with their market characteristics
  */
 
+import { Decimal, DecimalString, readDecimal } from './Decimal';
+
+/** Collateral quantities are stored to 8 places (satoshi precision for BTC). */
+export const ASSET_QUANTITY_SCALE = 8;
+
 export enum AssetType {
   BTC = 'BTC',
   ETH = 'ETH',
@@ -54,14 +59,15 @@ export class CryptoAsset {
     return this.amount * priceUSD;
   }
 
-  static fromJSON(data: { type: string; amount: number }): CryptoAsset {
-    return new CryptoAsset(data.type as AssetType, data.amount);
+  /** Accepts a decimal string (current) or a number (legacy proof-of-concept data). */
+  static fromJSON(data: { type: string; amount: DecimalString | number }): CryptoAsset {
+    return new CryptoAsset(data.type as AssetType, readDecimal(data.amount, ASSET_QUANTITY_SCALE).toNumber());
   }
 
-  toJSON() {
+  toJSON(): { type: AssetType; amount: DecimalString } {
     return {
       type: this.type,
-      amount: this.amount,
+      amount: Decimal.fromNumber(this.amount, ASSET_QUANTITY_SCALE).toString(),
     };
   }
 }

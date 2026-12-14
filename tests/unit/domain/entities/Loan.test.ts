@@ -528,7 +528,7 @@ describe('Loan Entity', () => {
       expect(json.id).toBe('LOAN-001');
       expect(json.borrowerName).toBe('Test Borrower Inc');
       expect(json.borrowerRating.tier).toBe('A');
-      expect(json.terms.principalUSD).toBe(1000000);
+      expect(json.terms.principalUSD).toBe('1000000.00');
       expect(json.collateral.type).toBe('BTC');
       expect(json.leverage).toBe(2.0);
     });

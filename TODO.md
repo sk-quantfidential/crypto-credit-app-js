@@ -1,12 +1,13 @@
 # Risk Engine JS - TODO & Progress Tracker
 
-## Project Status: ✅ MVP COMPLETE
+## Project Status: proof of concept, compliant MVP in progress
 
-**Last Updated**: 2025-11-04
+**Last Updated**: 2026-12-14
 **Version**: 1.0.0
-**Status**: Production-ready MVP with all core features implemented
-**Current Branch**: `refactor/epic-TSE-0004-clean-architecture`
-**Ready For**: Pull Request Review
+**Status**: Browser-only proof of concept. The compliant MVP is planned in
+[epic-CCR-0023](https://github.com/sk-quantfidential/crypto-credit-project-plan/blob/main/epics/epic-CCR-0023.yaml)
+(the plan repo is the work queue; this file keeps the repo's history).
+**Current Branch**: `fix.epic-CCR-0023.app-hygiene`
 
 ---
 

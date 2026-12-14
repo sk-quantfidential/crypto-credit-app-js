@@ -201,10 +201,10 @@ describe('Money Value Object', () => {
       expect(money.toFixed()).toBe('1234.57');
     });
 
-    it('should format with custom decimal places', () => {
+    it('should hold amounts at cent scale, so extra places pad with zeros', () => {
       const money = new Money(1234.5678);
 
-      expect(money.toFixed(3)).toBe('1234.568');
+      expect(money.toFixed(3)).toBe('1234.570');
     });
 
     it('should handle zero', () => {
@@ -266,7 +266,32 @@ describe('Money Value Object', () => {
       const money = new Money(1234.56);
       const json = money.toJSON();
 
-      expect(json).toEqual({ amountUSD: 1234.56 });
+      expect(json).toEqual({ amountUSD: '1234.56' });
+    });
+  });
+
+  describe('exact decimal behaviour', () => {
+    it('adds without float error', () => {
+      expect(new Money('0.10').add(new Money('0.20')).toDecimalString()).toBe('0.30');
+    });
+
+    it('accepts a decimal string and keeps it exact past float precision', () => {
+      const big = new Money('90071992547409.93');
+      expect(big.add(new Money('0.01')).toDecimalString()).toBe('90071992547409.94');
+    });
+
+    it('rounds half-even to cents when divided', () => {
+      expect(new Money('0.25').divide(2).toDecimalString()).toBe('0.12');
+      expect(new Money('0.35').divide(2).toDecimalString()).toBe('0.18');
+    });
+
+    it('reads a legacy numeric JSON amount and writes a decimal string', () => {
+      expect(Money.fromJSON({ amountUSD: 10 }).toJSON()).toEqual({ amountUSD: '10.00' });
+    });
+
+    it('rejects malformed decimal strings', () => {
+      expect(() => new Money('1e5')).toThrow('Invalid decimal string');
+      expect(() => new Money('1,000.00')).toThrow('Invalid decimal string');
     });
   });
 

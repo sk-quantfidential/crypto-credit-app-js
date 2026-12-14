@@ -4,7 +4,13 @@
 **Project**: Crypto Loan Portfolio Risk Management System
 **Version**: 1.0.0 MVP
 **Last Updated**: 2025-09-30
-**Status**: Production-Ready Proof of Concept
+**Status**: Proof of concept, being turned into a compliant MVP (epic-CCR-0023)
+
+> **Spec authority.** Screen, BFF, API and data specs live in
+> [trading-system-ecosystem-specs](https://github.com/sk-quantfidential/trading-system-ecosystem-specs)
+> (`specs/apps/crypto-credit/`, `specs/apps/shared/`, `standards/ui_screen_api_specification_standard.md`).
+> Security authority is PSAS-TRAD-001 in that repo. This file describes the current proof-of-concept code;
+> where it differs from those specs, the specs win. Change the spec first, then the code.
 
 ---
 
@@ -77,10 +83,10 @@ A world-class crypto loan risk management web application for running a sophisti
 
 ### Technology Stack
 
-- **Framework**: Next.js 15 (App Router)
+- **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript 5.9
 - **Styling**: Tailwind CSS 4.1
-- **Charts**: Recharts 3.2
+- **Charts**: Recharts 3.11
 - **Date Handling**: date-fns 4.1
 - **State Management**: React Context API
 - **Persistence**: Browser localStorage

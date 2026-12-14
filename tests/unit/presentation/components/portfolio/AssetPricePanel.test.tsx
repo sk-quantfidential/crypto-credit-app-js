@@ -16,14 +16,14 @@ jest.mock('@/infrastructure/adapters/CSVExporter', () => ({
   },
 }));
 
-import { CSVExporter } from '@/infrastructure/adapters/CSVExporter';
+import type { IMarketDataProvider } from '@/application/ports/IMarketDataProvider';
 
 // Mock MarketDataService
 const mockMarketDataService = {
-  getHistory: jest.fn(() => [
+  getPriceHistory: jest.fn(() => [
     { timestamp: new Date(), open: 100, high: 101, low: 99, close: 100, volume: 1000 }
   ]),
-} as any;
+} as unknown as IMarketDataProvider;
 
 describe('AssetPricePanel', () => {
   const mockPrices = {
@@ -241,7 +241,7 @@ describe('AssetPricePanel', () => {
           prices={mockPrices}
           returns={mockReturns}
           isLive={false}
-          marketDataService={mockMarketDataService}
+          marketDataProvider={mockMarketDataService}
         />
       );
 

@@ -3,7 +3,7 @@
 ## 🎉 PROJECT COMPLETE - PRODUCTION-READY MVP
 
 **Completion Date**: 2025-09-30
-**Status**: ✅ All Features Implemented
+**Status**: Historical summary of the 2025 proof of concept. Current status: see README.md
 **Version**: 1.0.0
 **Development Time**: Single session
 **Lines of Code**: 4,210+ across 32 TypeScript files
@@ -201,7 +201,7 @@ npm run type-check # TypeScript validation
 ## ✅ Completed Features Checklist
 
 ### Core Infrastructure ✅
-- [x] Next.js 15 with App Router
+- [x] Next.js 15 with App Router (now Next.js 16)
 - [x] TypeScript 5.9 strict mode
 - [x] Tailwind CSS 4.1 custom theme
 - [x] Clean Architecture structure

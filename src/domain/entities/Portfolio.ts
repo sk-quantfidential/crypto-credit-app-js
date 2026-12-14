@@ -3,8 +3,10 @@
  * Aggregate root representing the entire loan portfolio
  */
 
-import { Loan, LoanMetrics } from './Loan';
+import { Loan, LoanJSON, LoanJSONInput, LoanMetrics } from './Loan';
 import { AssetType } from '../value-objects/CryptoAsset';
+import { DecimalString } from '../value-objects/Decimal';
+import { Money } from '../value-objects/Money';
 
 export interface PortfolioMetrics {
   totalExposureUSD: number;
@@ -102,7 +104,7 @@ export class Portfolio {
   }
 
   private calculateAssetConcentration(
-    loanMetrics: any[],
+    loanMetrics: Array<{ loan: Loan; collateralValue: number }>,
     totalCollateralValue: number
   ): Record<AssetType, number> {
     const concentration: Record<AssetType, number> = {
@@ -185,17 +187,30 @@ export class Portfolio {
     });
   }
 
-  static fromJSON(data: any): Portfolio {
+  /** Accepts current JSON (decimal strings) and legacy JSON saved with numeric amounts. */
+  static fromJSON(data: PortfolioJSONInput): Portfolio {
     return new Portfolio(
-      data.loans.map((loanData: any) => Loan.fromJSON(loanData)),
-      data.riskCapitalUSD
+      data.loans.map((loanData) => Loan.fromJSON(loanData)),
+      new Money(data.riskCapitalUSD).amountUSD
     );
   }
 
   toJSON() {
     return {
       loans: this.loans.map(loan => loan.toJSON()),
-      riskCapitalUSD: this.riskCapitalUSD,
+      riskCapitalUSD: new Money(this.riskCapitalUSD).toDecimalString(),
     };
   }
+}
+
+/** Serialised form of a Portfolio, as produced by `Portfolio.toJSON()`. */
+export interface PortfolioJSON {
+  loans: LoanJSON[];
+  riskCapitalUSD: DecimalString;
+}
+
+/** What `Portfolio.fromJSON` reads: current JSON, or proof-of-concept JSON with numeric amounts. */
+export interface PortfolioJSONInput {
+  loans: LoanJSONInput[];
+  riskCapitalUSD: DecimalString | number;
 }

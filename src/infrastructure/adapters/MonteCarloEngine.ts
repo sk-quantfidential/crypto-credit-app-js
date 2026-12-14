@@ -143,7 +143,7 @@ export class MonteCarloEngine {
     // Generate correlated normal shocks using Cholesky decomposition
     const z = this.generateCorrelatedNormals(scenario.correlationOverrides);
 
-    const simulatedPrices: Record<AssetType, number> = {} as any;
+    const simulatedPrices = {} as Record<AssetType, number>;
 
     // Apply geometric Brownian motion
     Object.values(AssetType).forEach((asset, i) => {

@@ -16,21 +16,19 @@ export default function CorrelationsPage() {
   // Default correlation with drawdown
   const [defaultCorr, setDefaultCorr] = useState(0.45);
 
-  if (!portfolio || !marketData) {
-    return <div className="text-center text-text-secondary font-mono">Loading...</div>;
-  }
-
   // Calculate historical correlations
   const historicalCorrelations = useMemo(() => {
+    if (!portfolio || !marketData) return null;
     return {
       BTC_ETH: marketDataProvider.calculateHistoricalCorrelation(AssetType.BTC, AssetType.ETH, 720),
       BTC_SOL: marketDataProvider.calculateHistoricalCorrelation(AssetType.BTC, AssetType.SOL, 720),
       ETH_SOL: marketDataProvider.calculateHistoricalCorrelation(AssetType.ETH, AssetType.SOL, 720),
     };
-  }, [marketDataProvider]);
+  }, [marketDataProvider, portfolio, marketData]);
 
   // Simulate portfolio metrics with adjusted correlations
   const adjustedMetrics = useMemo(() => {
+    if (!portfolio || !marketData) return null;
     // This is a simplified calculation - in reality, you'd re-run Monte Carlo
     const baseMetrics = portfolio.calculateMetrics(marketData.prices);
 
@@ -46,6 +44,10 @@ export default function CorrelationsPage() {
       conditionalVaR99: baseMetrics.conditionalVaR99 * corrAdjustment,
     };
   }, [portfolio, marketData, btcEthCorr, btcSolCorr, ethSolCorr]);
+
+  if (!portfolio || !marketData || !adjustedMetrics || !historicalCorrelations) {
+    return <div className="text-center text-text-secondary font-mono">Loading...</div>;
+  }
 
   return (
     <div className="space-y-6">
