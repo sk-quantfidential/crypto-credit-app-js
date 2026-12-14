@@ -3,8 +3,8 @@
 **World-class crypto loan portfolio risk management and portfolio optimization platform**
 
 ![Version](https://img.shields.io/badge/version-1.0.0-brightgreen)
-![Status](https://img.shields.io/badge/status-MVP%20Complete-success)
-![Next.js](https://img.shields.io/badge/Next.js-15.5.4-black)
+![Status](https://img.shields.io/badge/status-proof%20of%20concept-orange)
+![Next.js](https://img.shields.io/badge/Next.js-16.5-black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.1-38bdf8)
 
@@ -12,7 +12,7 @@
 
 ## 🎯 Overview
 
-The **Crypto Loan Risk Engine** is a sophisticated risk management system for crypto-collateralized loan portfolios. Built with Next.js 15, TypeScript, and Clean Architecture principles, it provides institutional-grade risk analytics with real-time monitoring, scenario stress testing, and portfolio optimization.
+The **Crypto Loan Risk Engine** is a sophisticated risk management system for crypto-collateralized loan portfolios. Built with Next.js 16, TypeScript, and Clean Architecture principles, it provides institutional-grade risk analytics with real-time monitoring, scenario stress testing, and portfolio optimization.
 
 ### Key Features
 
@@ -221,7 +221,7 @@ risk-engine-js/
 **Architecture**: Clean Architecture, Domain-Driven Design
 **Lead Developer**: Claude (Anthropic)
 **Version**: 1.0.0
-**Status**: MVP Complete - Production Ready
+**Status**: Proof of concept (browser only, synthetic data). Being turned into a compliant MVP under [epic-CCR-0023](https://github.com/sk-quantfidential/crypto-credit-project-plan/blob/main/epics/epic-CCR-0023.yaml), built from the specs in [trading-system-ecosystem-specs](https://github.com/sk-quantfidential/trading-system-ecosystem-specs/tree/main/specs/apps/crypto-credit).
 
 ---
 
