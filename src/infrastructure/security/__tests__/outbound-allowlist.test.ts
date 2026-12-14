@@ -69,10 +69,12 @@ describe('outbound-allowlist', () => {
       expect(isAllowedUrl('https://api.example.com/admin/secret')).toBe(true);
     });
 
-    it('should allow exact hostname match regardless of protocol', () => {
+    it('should allow an allowed host over HTTPS only (PSAS P9, V-10)', () => {
       addAllowedHost('api.example.com');
-      expect(isAllowedUrl('http://api.example.com')).toBe(true);
       expect(isAllowedUrl('https://api.example.com')).toBe(true);
+      expect(isAllowedUrl('http://api.example.com')).toBe(false);
+      expect(isAllowedUrl('ws://api.example.com')).toBe(false);
+      expect(() => assertAllowedUrl('http://api.example.com')).toThrow();
     });
   });
 
