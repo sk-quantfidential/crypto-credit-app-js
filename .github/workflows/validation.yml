@@ -211,10 +211,22 @@ jobs:
 
     steps:
     - name: Check validation results
+      env:
+        STRUCTURE: ${{ needs.validate-structure.result }}
+        MARKDOWN: ${{ needs.validate-markdown.result }}
+        TYPE_CHECK: ${{ needs.type-check.result }}
+        LINT: ${{ needs.lint.result }}
       run: |
         echo "📊 Validation Summary"
-        echo ""
-        echo "All validation jobs completed"
-        
-        # This job will succeed if all dependent jobs succeeded
-        # GitHub Actions will mark this as failed if any dependency failed
+        echo "  structure:  $STRUCTURE"
+        echo "  markdown:   $MARKDOWN"
+        echo "  type-check: $TYPE_CHECK"
+        echo "  lint:       $LINT"
+        # Fail unless every validation job succeeded (security review F-12).
+        for result in "$STRUCTURE" "$MARKDOWN" "$TYPE_CHECK" "$LINT"; do
+          if [ "$result" != "success" ]; then
+            echo "❌ Validation failed"
+            exit 1
+          fi
+        done
+        echo "✅ All validation jobs passed"

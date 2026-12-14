@@ -600,6 +600,25 @@ Updated 2026-12-13 (after the meaningful-scans branch).
   alerts in `outbound-allowlist.test.ts`, and three Semgrep ERROR findings
   (script injection) in the plugin's `pr-checks.yml` template.
 
-**Still open:** F-06, F-10, F-12, F-17, F-18 (docs, and the unavailable
-settings), F-20, F-21, and F-25 to F-28. Code-scanning merge protection in the
-ruleset is the next step now that results reach the Security tab.
+**Branch `fix.epic-CCR-0023.app-hygiene` (re-check 2026-12-14):**
+
+- F-12: closed. Flat-config ESLint (`eslint.config.mjs`, Next.js
+  core-web-vitals + TypeScript) runs through `eslint .`; the 28 errors it
+  found are fixed without disabling rules; the lint job is blocking; unit
+  tests run in CI; and the summary job now fails when any validation job
+  fails. The audit plan no longer claims ESLint security rules: there is no
+  `eslint-plugin-security`, and Semgrep's custom rules cover those patterns.
+- F-27 (part): README, CLAUDE.md, INSTRUCTIONS.md, TODO.md and
+  PROJECT_SUMMARY.md no longer claim a production-ready MVP or old versions.
+- PSAS validation finding V-10 (TSE `psas-component-validation.md`): closed.
+  Nonce-based CSP per request (`src/proxy.ts`), static hardening headers and
+  HSTS (`next.config.ts`), fonts self-hosted through `next/font`, and the
+  outbound allowlist accepts HTTPS only.
+- `npm audit --omit=dev`: 0 vulnerabilities. The full tree has 18 moderate
+  advisories, all in dev tooling (`glob` through the Jest toolchain); none
+  ship in the app.
+
+**Still open:** F-06, F-10, F-17, F-18 (docs, and the unavailable settings),
+F-20, F-21, F-25, F-26, the rest of F-27, and F-28. Code-scanning merge
+protection in the ruleset is the next step now that results reach the
+Security tab.
