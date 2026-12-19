@@ -9,7 +9,7 @@ import { Navigation } from '@/presentation/components/common/Navigation';
 
 // Mock Next.js navigation
 jest.mock('next/navigation', () => ({
-  usePathname: jest.fn(() => '/dashboard'),
+  usePathname: jest.fn(() => '/demo'),
 }));
 
 jest.mock('next/link', () => {
@@ -36,14 +36,13 @@ describe('Navigation', () => {
     it('should render the logo', () => {
       render(<Navigation />);
 
-      expect(screen.getByText('CRYPTO LOAN RISK ENGINE')).toBeInTheDocument();
+      expect(screen.getByText('DEMO AREA')).toBeInTheDocument();
     });
 
-    it('should render version and live indicator', () => {
+    it('should label the demo area as synthetic data', () => {
       render(<Navigation />);
 
-      expect(screen.getByText(/v1.0/)).toBeInTheDocument();
-      expect(screen.getByText(/LIVE/)).toBeInTheDocument();
+      expect(screen.getByText(/SYNTHETIC DATA/)).toBeInTheDocument();
     });
 
     it('should render all navigation items', () => {
@@ -82,49 +81,49 @@ describe('Navigation', () => {
       render(<Navigation />);
 
       const link = screen.getByText('PORTFOLIO').closest('a');
-      expect(link).toHaveAttribute('href', '/dashboard');
+      expect(link).toHaveAttribute('href', '/demo');
     });
 
     it('should have correct href for Drawdown', () => {
       render(<Navigation />);
 
       const link = screen.getByText('DRAWDOWN').closest('a');
-      expect(link).toHaveAttribute('href', '/dashboard/drawdown');
+      expect(link).toHaveAttribute('href', '/demo/drawdown');
     });
 
     it('should have correct href for Correlations', () => {
       render(<Navigation />);
 
       const link = screen.getByText('CORRELATIONS').closest('a');
-      expect(link).toHaveAttribute('href', '/dashboard/correlations');
+      expect(link).toHaveAttribute('href', '/demo/correlations');
     });
 
     it('should have correct href for Scenario Lab', () => {
       render(<Navigation />);
 
       const link = screen.getByText('SCENARIO LAB').closest('a');
-      expect(link).toHaveAttribute('href', '/dashboard/scenarios');
+      expect(link).toHaveAttribute('href', '/demo/scenarios');
     });
 
     it('should have correct href for Calendar', () => {
       render(<Navigation />);
 
       const link = screen.getByText('CALENDAR').closest('a');
-      expect(link).toHaveAttribute('href', '/dashboard/calendar');
+      expect(link).toHaveAttribute('href', '/demo/calendar');
     });
 
     it('should have correct href for History', () => {
       render(<Navigation />);
 
       const link = screen.getByText('HISTORY').closest('a');
-      expect(link).toHaveAttribute('href', '/dashboard/history');
+      expect(link).toHaveAttribute('href', '/demo/history');
     });
 
     it('should have correct href for Optimize', () => {
       render(<Navigation />);
 
       const link = screen.getByText('OPTIMIZE').closest('a');
-      expect(link).toHaveAttribute('href', '/dashboard/optimization');
+      expect(link).toHaveAttribute('href', '/demo/optimization');
     });
   });
 
@@ -190,7 +189,7 @@ describe('Navigation', () => {
     it('should apply correct text styling to logo', () => {
       render(<Navigation />);
 
-      const logo = screen.getByText('CRYPTO LOAN RISK ENGINE');
+      const logo = screen.getByText('DEMO AREA');
       expect(logo).toHaveClass('text-2xl');
       expect(logo).toHaveClass('font-mono');
       expect(logo).toHaveClass('font-bold');
@@ -203,7 +202,7 @@ describe('Navigation', () => {
       render(<Navigation />);
 
       // Component should render successfully
-      expect(screen.getByText('CRYPTO LOAN RISK ENGINE')).toBeInTheDocument();
+      expect(screen.getByText('DEMO AREA')).toBeInTheDocument();
     });
   });
 
@@ -212,7 +211,7 @@ describe('Navigation', () => {
       const { unmount } = render(<Navigation />);
 
       // Component should render
-      expect(screen.getByText('CRYPTO LOAN RISK ENGINE')).toBeInTheDocument();
+      expect(screen.getByText('DEMO AREA')).toBeInTheDocument();
 
       // Should unmount cleanly
       act(() => {

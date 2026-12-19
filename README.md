@@ -63,45 +63,45 @@ npm start
 
 ## 📊 Dashboard Pages
 
-### 1. **Portfolio Overview** (`/dashboard`)
+### 1. **Portfolio Overview** (`/demo`)
 - Real-time asset prices (BTC/ETH/SOL) with live updates
 - Portfolio risk metrics: Total exposure, aggregate LTV, expected loss, VaR/CVaR
 - Loan table with margin status, collateral values, roll dates
 - Concentration risk visualization (HHI, asset allocation)
 
-### 2. **Drawdown & LTV Analysis** (`/dashboard/drawdown`)
+### 2. **Drawdown & LTV Analysis** (`/demo/drawdown`)
 - 6-month LTV timeline charts per loan
 - Margin bands visualization (warn/call/liquidation thresholds)
 - Margin event probabilities (3d, 5d horizons)
 - Excess collateral metrics
 - Loan selector grid
 
-### 3. **Correlation Analysis** (`/dashboard/correlations`)
+### 3. **Correlation Analysis** (`/demo/correlations`)
 - Historical correlation heatmap (BTC, ETH, SOL, DEFAULT)
 - Interactive correlation sliders with real-time VaR impact
 - Wrong-way risk modeling
 - Elegant gradient color scheme
 
-### 4. **Scenario Lab** (`/dashboard/scenarios`)
+### 4. **Scenario Lab** (`/demo/scenarios`)
 - 5 realistic market scenarios comparison
 - PD curves across time horizons (1d to 365d)
 - Stressed price calculations
 - Expected loss by scenario
 - Multi-scenario overlay charts
 
-### 5. **Event Calendar** (`/dashboard/calendar`)
+### 5. **Event Calendar** (`/demo/calendar`)
 - Monthly calendar view
 - Loan roll date tracking
 - Interest payment dates
 - Upcoming events list
 
-### 6. **Historical Simulation** (`/dashboard/history`)
+### 6. **Historical Simulation** (`/demo/history`)
 - 90-day portfolio backtest
 - Aggregate LTV timeline
 - Expected loss evolution
 - Max drawdown analysis
 
-### 7. **Portfolio Optimization** (`/dashboard/optimization`)
+### 7. **Portfolio Optimization** (`/demo/optimization`)
 - Marginal risk contribution analysis
 - Revenue per unit risk calculations
 - Optimization recommendations
@@ -166,7 +166,7 @@ npm start
 ```
 risk-engine-js/
 ├── app/                          # Next.js App Router
-│   ├── dashboard/                # Dashboard pages
+│   ├── demo/                     # Demo area (synthetic data)
 │   ├── layout.tsx                # Root layout
 │   └── globals.css               # Global styles
 │

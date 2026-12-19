@@ -11,13 +11,13 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { href: '/dashboard', label: 'PORTFOLIO', icon: '📊' },
-  { href: '/dashboard/drawdown', label: 'DRAWDOWN', icon: '📉' },
-  { href: '/dashboard/correlations', label: 'CORRELATIONS', icon: '🔗' },
-  { href: '/dashboard/scenarios', label: 'SCENARIO LAB', icon: '🧪' },
-  { href: '/dashboard/calendar', label: 'CALENDAR', icon: '📅' },
-  { href: '/dashboard/history', label: 'HISTORY', icon: '📜' },
-  { href: '/dashboard/optimization', label: 'OPTIMIZE', icon: '⚡' },
+  { href: '/demo', label: 'PORTFOLIO', icon: '📊' },
+  { href: '/demo/drawdown', label: 'DRAWDOWN', icon: '📉' },
+  { href: '/demo/correlations', label: 'CORRELATIONS', icon: '🔗' },
+  { href: '/demo/scenarios', label: 'SCENARIO LAB', icon: '🧪' },
+  { href: '/demo/calendar', label: 'CALENDAR', icon: '📅' },
+  { href: '/demo/history', label: 'HISTORY', icon: '📜' },
+  { href: '/demo/optimization', label: 'OPTIMIZE', icon: '⚡' },
 ];
 
 export function Navigation() {
@@ -41,12 +41,12 @@ export function Navigation() {
       <div className="max-w-[2000px] mx-auto px-6 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link href="/dashboard" className="flex items-center space-x-3">
+          <Link href="/demo" className="flex items-center space-x-3">
             <div className="text-2xl font-mono font-bold text-primary">
-              CRYPTO LOAN RISK ENGINE
+              DEMO AREA
             </div>
             <div className="text-xs text-text-muted font-mono mt-1">
-              v1.0 | LIVE
+              SYNTHETIC DATA
             </div>
           </Link>
 
