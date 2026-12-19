@@ -39,7 +39,7 @@ export function AppShell({ children, pathname: pathnameOverride }: AppShellProps
   }, [status, isPublic, pathname, signIn]);
 
   if (status === 'loading') {
-    return <p className="mt-16 text-center font-mono text-text-secondary">Checking your session…</p>;
+    return <p className="mt-16 text-center font-mono text-text-secondary">Checking your session{'\u2026'}</p>;
   }
   if (status === 'ended') {
     return <SessionEnded onSignIn={() => signIn(pathname)} />;

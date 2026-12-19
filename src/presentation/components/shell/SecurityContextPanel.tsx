@@ -56,27 +56,27 @@ export function SecurityContextPanel({ screenId, onClose }: { screenId: string; 
         </button>
       </div>
       {failed && <p role="alert">The security context could not be loaded.</p>}
-      {!failed && !context && <p>Loading…</p>}
+      {!failed && !context && <p>Loading{'\u2026'}</p>}
       {context && (
         <>
           <Group title="Identification">
             <Row label="User" value={context.identification.userDisplayName} />
             <Row label="User ID" value={context.identification.userId} />
             <Row label="Identity provider" value={context.identification.identityProvider} />
-            <Row label="Authentication" value={context.identification.authMethods.join(', ') || '—'} />
+            <Row label="Authentication" value={context.identification.authMethods.join(', ') || '\u2014'} />
             <Row label="Session started" value={context.identification.sessionStartedAt} />
             <Row label="Session expires" value={context.identification.sessionExpiresAt} />
             <Row
               label="Step-up"
               value={
                 context.identification.stepUpActive
-                  ? `Active until ${context.identification.stepUpExpiresAt ?? '—'}`
+                  ? `Active until ${context.identification.stepUpExpiresAt ?? '\u2014'}`
                   : 'Not active'
               }
             />
           </Group>
           <Group title="Authorisation">
-            <Row label="Roles" value={context.authorisation.roles.join(', ') || '—'} />
+            <Row label="Roles" value={context.authorisation.roles.join(', ') || '\u2014'} />
             <Row label="Policy bundle" value={context.authorisation.policyBundleVersion} />
             {context.authorisation.actions.length === 0 && <Row label="Actions on this screen" value="None" />}
             {context.authorisation.actions.map((a) => (
@@ -84,7 +84,7 @@ export function SecurityContextPanel({ screenId, onClose }: { screenId: string; 
                 key={a.action}
                 label={a.action}
                 value={`${a.permitted ? 'Permitted' : 'Not permitted'}${
-                  a.highConsequence ? ` · ${a.requiresStepUp ? 'step-up' : ''}${a.requiresStepUp && a.requiresP21Approval ? ' + ' : ''}${a.requiresP21Approval ? 'second approver' : ''}` : ''
+                  a.highConsequence ? ` \u00b7 ${a.requiresStepUp ? 'step-up' : ''}${a.requiresStepUp && a.requiresP21Approval ? ' + ' : ''}${a.requiresP21Approval ? 'second approver' : ''}` : ''
                 }`}
               />
             ))}
@@ -93,7 +93,7 @@ export function SecurityContextPanel({ screenId, onClose }: { screenId: string; 
             <Row label="Browser to BFF" value={context.communication.clientTlsVersion} />
             <Row label="Certificate subject" value={context.communication.serverCertSubject} />
             <Row label="Certificate issuer" value={context.communication.serverCertIssuer} />
-            <Row label="Certificate expires" value={context.communication.serverCertNotAfter ?? '—'} />
+            <Row label="Certificate expires" value={context.communication.serverCertNotAfter ?? '\u2014'} />
             <Row label="Fingerprint" value={context.communication.serverCertFingerprintPrefix} />
             <Row label="BFF to services" value={context.communication.serviceMtlsStatus} />
           </Group>

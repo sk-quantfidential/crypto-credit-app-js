@@ -1,5 +1,5 @@
 /**
- * Port to the BFF (crypto-credit-api-py). Shapes follow TSE app_mvp_bff_endpoints.md §2 and the Security Context
+ * Port to the BFF (crypto-credit-api-py). Shapes follow TSE app_mvp_bff_endpoints.md section 2 and the Security Context
  * panel BFF spec. Money and prices arrive as decimal strings and stay strings here.
  */
 
@@ -74,7 +74,7 @@ export interface IBffClient {
   streamCollateralValuations(onFrame: (frame: ValuationFrame) => void, onError: () => void): ValuationStream;
 }
 
-/** A BFF error body (common.v1.ErrorResponse, standard §5). */
+/** A BFF error body (common.v1.ErrorResponse, standard section 5). */
 export class BffError extends Error {
   constructor(
     readonly status: number,

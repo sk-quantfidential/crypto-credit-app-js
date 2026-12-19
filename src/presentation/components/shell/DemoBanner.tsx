@@ -1,7 +1,7 @@
 import React from 'react';
 
 /** Shell spec S7: shown above every demo route, not dismissable. */
-export const DEMO_BANNER_TEXT = 'Demo — synthetic data generated in your browser. Not for decisions.';
+export const DEMO_BANNER_TEXT = 'Demo \u2014 synthetic data generated in your browser. Not for decisions.';
 
 export function DemoBanner() {
   return (

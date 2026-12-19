@@ -11,13 +11,13 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { href: '/demo', label: 'PORTFOLIO', icon: '📊' },
-  { href: '/demo/drawdown', label: 'DRAWDOWN', icon: '📉' },
-  { href: '/demo/correlations', label: 'CORRELATIONS', icon: '🔗' },
-  { href: '/demo/scenarios', label: 'SCENARIO LAB', icon: '🧪' },
-  { href: '/demo/calendar', label: 'CALENDAR', icon: '📅' },
-  { href: '/demo/history', label: 'HISTORY', icon: '📜' },
-  { href: '/demo/optimization', label: 'OPTIMIZE', icon: '⚡' },
+  { href: '/demo', label: 'PORTFOLIO', icon: '\u{1F4CA}' },
+  { href: '/demo/drawdown', label: 'DRAWDOWN', icon: '\u{1F4C9}' },
+  { href: '/demo/correlations', label: 'CORRELATIONS', icon: '\u{1F517}' },
+  { href: '/demo/scenarios', label: 'SCENARIO LAB', icon: '\u{1F9EA}' },
+  { href: '/demo/calendar', label: 'CALENDAR', icon: '\u{1F4C5}' },
+  { href: '/demo/history', label: 'HISTORY', icon: '\u{1F4DC}' },
+  { href: '/demo/optimization', label: 'OPTIMIZE', icon: '\u26A1' },
 ];
 
 export function Navigation() {
