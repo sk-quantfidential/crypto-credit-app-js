@@ -1,5 +1,5 @@
 /**
- * Crypto credit screen register (TSE specs/apps/crypto-credit/app_shell_screen_register.md v0.1.0).
+ * Crypto credit screen register (TSE specs/apps/crypto-credit/app_shell_screen_register.md v0.1.1).
  *
  * A screen's view role is the read role in its BFF spec's B5 Authorization table. Showing a screen is a
  * convenience only: every BFF call checks its own role.
@@ -23,7 +23,7 @@ export interface ScreenEntry {
 export const MVP_SCREENS: readonly ScreenEntry[] = [
   { screenId: 'Screen A', name: 'Portfolio Securedness', path: '/portfolio', viewRole: 'risk.portfolio.read', builtIn: 'screens-a-f' },
   { screenId: 'Screen F', name: 'Drawdown & LTV History', path: '/history', viewRole: 'risk.read', builtIn: 'screens-a-f' },
-  { screenId: 'Screen G', name: 'Margin & LTV Configuration', path: '/margin', viewRole: 'risk.read', builtIn: 'screens-a-f' },
+  { screenId: 'Screen G', name: 'Margin & LTV Configuration', path: '/margin', viewRole: 'risk.read', builtIn: 'screen-g-workflow' },
 ];
 
 export const HOME_PATH = MVP_SCREENS[0].path;

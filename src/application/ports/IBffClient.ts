@@ -3,6 +3,16 @@
  * panel BFF spec. Money and prices arrive as decimal strings and stay strings here.
  */
 
+import type {
+  CollateralValuation,
+  ConcentrationAnalysis,
+  DrawdownAnalysis,
+  DrawdownQuery,
+  LtvQuery,
+  LtvTimeSeries,
+  PortfolioSecuredness,
+  SecurednessQuery,
+} from '@/application/dtos/screens';
 import type { SessionSummary } from '@/application/shell/session';
 import type { Environment } from '@/application/shell/screenRegister';
 
@@ -59,7 +69,7 @@ export interface SecurityContext {
 }
 
 /** One frame of the collateral valuation stream. Decimal fields are strings. */
-export type ValuationFrame = Readonly<Record<string, unknown>>;
+export type ValuationFrame = CollateralValuation;
 
 export interface ValuationStream {
   close(): void;
@@ -72,6 +82,14 @@ export interface IBffClient {
   /** Ends the session; returns the IdP end-session URL when the BFF gives one. */
   logout(csrfToken: string): Promise<string | null>;
   streamCollateralValuations(onFrame: (frame: ValuationFrame) => void, onError: () => void): ValuationStream;
+  /** Screen A: GET /portfolio/securedness (GetPortfolioSecuredness). */
+  getPortfolioSecuredness(query: SecurednessQuery, signal?: AbortSignal): Promise<PortfolioSecuredness>;
+  /** Screen A: GET /portfolio/concentration (GetConcentrationAnalysis), by asset in the MVP. */
+  getConcentration(signal?: AbortSignal): Promise<ConcentrationAnalysis>;
+  /** Screen F: GET /history/ltv (GetLtvTimeSeries). */
+  getLtvTimeSeries(query: LtvQuery, signal?: AbortSignal): Promise<LtvTimeSeries>;
+  /** Screen F: GET /history/drawdown (GetDrawdownAnalysis). */
+  getDrawdownAnalysis(query: DrawdownQuery, signal?: AbortSignal): Promise<DrawdownAnalysis>;
 }
 
 /** A BFF error body (common.v1.ErrorResponse, standard section 5). */
@@ -89,5 +107,9 @@ export class BffError extends Error {
 
   get unauthenticated(): boolean {
     return this.status === 401 || this.error === 'UNAUTHENTICATED';
+  }
+
+  get forbidden(): boolean {
+    return this.status === 403 || this.error === 'FORBIDDEN';
   }
 }
