@@ -6,8 +6,9 @@
 // Add custom jest matchers from jest-dom
 import '@testing-library/jest-dom'
 
-// Mock window.matchMedia (required for responsive components)
-Object.defineProperty(window, 'matchMedia', {
+// Mock window.matchMedia (required for responsive components). Node-environment suites (server rendering) have no
+// window, so they skip it.
+if (typeof window !== 'undefined') Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: jest.fn().mockImplementation(query => ({
     matches: false,

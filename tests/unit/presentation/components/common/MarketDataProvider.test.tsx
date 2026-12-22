@@ -324,25 +324,6 @@ describe('MarketDataProvider', () => {
     });
   });
 
-  describe('SSR compatibility', () => {
-    it('should not crash during server-side rendering', () => {
-      // Mock window as undefined to simulate SSR
-      const originalWindow = global.window;
-      // @ts-expect-error -- window is not optional in the DOM typings; deleting it simulates SSR
-      delete global.window;
-
-      const { result } = renderHook(() => useMarketData(), {
-        wrapper: MarketDataProvider,
-      });
-
-      // Should initialize but not create services (window check)
-      expect(result.current).toBeDefined();
-
-      // Restore window
-      global.window = originalWindow;
-    });
-  });
-
   describe('context value structure', () => {
     it('should provide all required context properties', () => {
       const { result } = renderHook(() => useMarketData(), {
