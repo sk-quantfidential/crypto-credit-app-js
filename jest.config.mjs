@@ -16,7 +16,7 @@ const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
 
   // Test environment
-  testEnvironment: 'jest-environment-jsdom',
+  testEnvironment: '<rootDir>/jest.environment.mjs',
 
   // Module paths
   moduleNameMapper: {
