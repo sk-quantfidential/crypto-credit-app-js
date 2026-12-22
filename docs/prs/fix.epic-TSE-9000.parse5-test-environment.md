@@ -45,6 +45,7 @@ Node process. Versions 7.0.0 up to 8.1.1 are affected; there is no patched 7.x.
 
 ## Deployment Notes
 
-None. When Jest ships an environment on jsdom 28 or later, `jest.environment.mjs` can be dropped.
+Nothing to deploy. Branches open before this merges (PR #48) need updating from main for their OSV
+check to pass. When Jest ships an environment on jsdom 28 or later, `jest.environment.mjs` can be dropped.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
