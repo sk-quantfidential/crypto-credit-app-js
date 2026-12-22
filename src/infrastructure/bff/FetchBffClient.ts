@@ -20,6 +20,8 @@ import type {
   LtvTimeSeries,
   PortfolioSecuredness,
   RiskState,
+  RiskReview,
+  DimensionStatus,
   SecurednessQuery,
 } from '@/application/dtos/screens';
 import { BFF_PREFIX, type SessionSummary } from '@/application/shell/session';
@@ -80,6 +82,10 @@ function list(v: unknown): Json[] {
   return Array.isArray(v) ? v.map(obj) : [];
 }
 
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
 function counts(v: unknown): Record<string, number> {
   return Object.fromEntries(Object.entries(obj(v)).map(([k, n]) => [k, num(n)]));
 }
@@ -111,6 +117,7 @@ export function parsePortfolioSecuredness(raw: Json): PortfolioSecuredness {
       totalUnsecuredExposure: strOrNull(summary.total_unsecured_exposure),
       loanCount: num(summary.loan_count),
       loansByRiskState: counts(summary.loans_by_risk_state),
+      incompleteRiskStateCount: num(summary.incomplete_risk_state_count),
       notionalChange24h: str(summary.notional_change_24h),
       crvChange24h: strOrNull(summary.crv_change_24h),
     },
@@ -127,6 +134,17 @@ export function parsePortfolioSecuredness(raw: Json): PortfolioSecuredness {
       maintenanceMarginDistancePct: num(r.maintenance_margin_distance_pct),
       liquidationHorizonHours: numOrNull(r.liquidation_horizon_hours),
       riskState: str(r.risk_state) as RiskState,
+      riskStateComplete: r.risk_state_complete === true,
+      riskStateDrivers: strings(r.risk_state_drivers),
+      riskReview: str(r.risk_review) as RiskReview,
+      riskDimensions: list(r.risk_dimensions).map((d) => ({
+        dimension: str(d.dimension),
+        status: str(d.status) as DimensionStatus,
+        reason: str(d.reason),
+        operationStatus: strOrNull(d.operation_status),
+        flags: strings(d.flags),
+        asOf: strOrNull(d.as_of),
+      })),
       securednessChange24h: numOrNull(r.securedness_change_24h),
       changeDriver: str(r.change_driver),
       regime: str(r.regime),
@@ -177,7 +195,6 @@ export function parseLtvTimeSeries(raw: Json): LtvTimeSeries {
     marginLevels: {
       initialLtv: num(levels.initial_ltv),
       maintenanceMarginLtv: num(levels.maintenance_margin_ltv),
-      marginCallTriggerLtv: num(levels.margin_call_trigger_ltv),
       liquidationTriggerLtv: num(levels.liquidation_trigger_ltv),
     },
     series: list(raw.ltv_series).map((p) => ({

@@ -1,14 +1,27 @@
 /**
- * Screen A and F read models, as the BFF serves them (TSE app_portfolio_securedness_bff_spec.md v0.3.1,
- * app_drawdown_ltv_history_bff_spec.md v0.3.1, MVP rules app_mvp_bff_endpoints.md v0.2.0 section 7).
+ * Screen A and F read models, as the BFF serves them (TSE app_portfolio_securedness_bff_spec.md v0.4.0,
+ * app_drawdown_ltv_history_bff_spec.md v0.4.0, MVP rules app_mvp_bff_endpoints.md v0.2.0 section 7). The Risk State
+ * follows the Loan Risk State Standard v0.1.0: the BFF derives it; the app only shows it.
  *
  * Money, prices and quantities arrive as decimal strings and stay strings; ratios and percentages arrive as numbers.
  */
 
 import type { DecimalString } from '@/domain/value-objects/Decimal';
 
-export type RiskState = 'NORMAL' | 'WATCH' | 'MARGIN_RISK' | 'UNDER_SECURED' | 'CRITICAL';
-export const RISK_STATES: readonly RiskState[] = ['NORMAL', 'WATCH', 'MARGIN_RISK', 'UNDER_SECURED', 'CRITICAL'];
+export type RiskState = 'GREEN' | 'AMBER' | 'RED';
+export const RISK_STATES: readonly RiskState[] = ['GREEN', 'AMBER', 'RED'];
+
+export type DimensionStatus = RiskState | 'GREY' | 'NOT_APPLICABLE';
+export type RiskReview = 'NONE' | 'PERFORMANCE_REFRESH' | 'CREDIT_REVIEW';
+
+export interface RiskDimension {
+  readonly dimension: string;
+  readonly status: DimensionStatus;
+  readonly reason: string;
+  readonly operationStatus: string | null;
+  readonly flags: readonly string[];
+  readonly asOf: string | null;
+}
 
 export type RegimeOverride = 'AUTO' | 'NORMAL' | 'STRESS_95' | 'STRESS_99';
 export const REGIME_OVERRIDES: readonly RegimeOverride[] = ['AUTO', 'NORMAL', 'STRESS_95', 'STRESS_99'];
@@ -45,6 +58,7 @@ export interface PortfolioSummary {
   readonly totalUnsecuredExposure: DecimalString | null;
   readonly loanCount: number;
   readonly loansByRiskState: Readonly<Record<string, number>>;
+  readonly incompleteRiskStateCount: number;
   readonly notionalChange24h: DecimalString;
   readonly crvChange24h: DecimalString | null;
 }
@@ -62,6 +76,10 @@ export interface LoanSecurednessRow {
   readonly maintenanceMarginDistancePct: number;
   readonly liquidationHorizonHours: number | null;
   readonly riskState: RiskState;
+  readonly riskStateComplete: boolean;
+  readonly riskStateDrivers: readonly string[];
+  readonly riskReview: RiskReview;
+  readonly riskDimensions: readonly RiskDimension[];
   readonly securednessChange24h: number | null;
   readonly changeDriver: string;
   readonly regime: string;
@@ -129,7 +147,6 @@ export interface RegimePeriod {
 export interface MarginLevelSet {
   readonly initialLtv: number;
   readonly maintenanceMarginLtv: number;
-  readonly marginCallTriggerLtv: number;
   readonly liquidationTriggerLtv: number;
 }
 

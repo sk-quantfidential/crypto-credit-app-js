@@ -26,7 +26,14 @@ export function row(overrides: Partial<LoanSecurednessRow> = {}): LoanSecurednes
     unsecuredAmount: '0',
     maintenanceMarginDistancePct: 29.51,
     liquidationHorizonHours: null,
-    riskState: 'NORMAL',
+    riskState: 'GREEN',
+    riskStateComplete: true,
+    riskStateDrivers: [],
+    riskReview: 'NONE',
+    riskDimensions: [
+      { dimension: 'LIQUIDATION', status: 'GREEN', reason: 'LTV 49.3% below Maintenance 70.0%', operationStatus: null, flags: [], asOf: '2026-12-14T09:00:00Z' },
+      { dimension: 'MARGIN', status: 'GREEN', reason: 'LTV 49.3% clear of Maintenance 70.0%', operationStatus: null, flags: [], asOf: '2026-12-14T09:00:00Z' },
+    ],
     securednessChange24h: 0,
     changeDriver: 'PRICE',
     regime: 'normal',
@@ -35,10 +42,21 @@ export function row(overrides: Partial<LoanSecurednessRow> = {}): LoanSecurednes
   };
 }
 
+/** A Red loan: Margin breached, Liquidation Amber (SC-PS-03). */
+export const redMargin: Partial<LoanSecurednessRow> = {
+  riskState: 'RED',
+  riskStateDrivers: ['MARGIN'],
+  riskDimensions: [
+    { dimension: 'LIQUIDATION', status: 'AMBER', reason: 'LTV 74.1% at or above Maintenance 70.0%', operationStatus: null, flags: [], asOf: '2026-12-14T09:00:00Z' },
+    { dimension: 'MARGIN', status: 'RED', reason: 'LTV 74.1% at or above Maintenance 70.0%: margin call needed', operationStatus: null, flags: [], asOf: '2026-12-14T09:00:00Z' },
+    { dimension: 'BREACH', status: 'GREY', reason: 'No payment or margin delivery records', operationStatus: null, flags: [], asOf: null },
+  ],
+};
+
 export function portfolio(overrides: Partial<PortfolioSecuredness> = {}): PortfolioSecuredness {
   const loans = overrides.loans ?? [
     row(),
-    row({ loanId: 'LOAN-005', borrower: 'Crypto Trading Group', securedness: 0.88, riskState: 'UNDER_SECURED', unsecuredAmount: '1200000.00', securednessChange24h: -0.08 }),
+    row({ loanId: 'LOAN-005', borrower: 'Crypto Trading Group', securedness: 0.88, ...redMargin, unsecuredAmount: '1200000.00', securednessChange24h: -0.08 }),
   ];
   return {
     timestamp: '2026-12-14T09:00:00Z',
@@ -51,7 +69,8 @@ export function portfolio(overrides: Partial<PortfolioSecuredness> = {}): Portfo
       portfolioSecurednessRatio: 0.95,
       totalUnsecuredExposure: '1200000.00',
       loanCount: loans.length,
-      loansByRiskState: { NORMAL: 1, UNDER_SECURED: 1 },
+      loansByRiskState: { GREEN: 1, AMBER: 0, RED: 1 },
+      incompleteRiskStateCount: 0,
       notionalChange24h: '0',
       crvChange24h: '-250000.00',
     },
@@ -89,7 +108,7 @@ export const LTV: LtvTimeSeries = {
   startDate: '2025-12-14',
   endDate: '2026-12-13',
   lastSnapshotTimestamp: '2026-12-14T00:00:00Z',
-  marginLevels: { initialLtv: 0.52, maintenanceMarginLtv: 0.66, marginCallTriggerLtv: 0.66, liquidationTriggerLtv: 0.86 },
+  marginLevels: { initialLtv: 0.52, maintenanceMarginLtv: 0.66, liquidationTriggerLtv: 0.86 },
   series: [
     { date: '2025-12-14', ltv: 0.52, collateralValue: '184000000.00', loanBalance: '96000000.00' },
     { date: '2025-12-15', ltv: 0.53, collateralValue: '181000000.00', loanBalance: '96000000.00' },

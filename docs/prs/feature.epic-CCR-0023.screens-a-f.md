@@ -1,46 +1,43 @@
-# PR: feat(epic-CCR-0023): build read-only Screens A and F on the BFF, with ticking spot prices
+# PR: feat(epic-CCR-0023): show Screen A's RAG Risk State with its drivers and dimensions
 
 > Branch: `feature.epic-CCR-0023.screens-a-f` · Milestone: `screens-a-f` (app part)
 
 ## Summary
 
-`/portfolio` (Screen A, Portfolio Securedness) and `/history` (Screen F, Drawdown & LTV History) replace their
-placeholders. Both read only from the BFF (crypto-credit-api-py PR #4), built from TSE screen specs v0.3.0, BFF specs
-v0.3.1 and `app_mvp_bff_endpoints.md` v0.2.0 §7 (TSE PR #16).
+Follows PR #47, which merged Screens A and F with the five risk states. This PR moves the app to the specs merged in
+TSE PR #16: Screen A spec v0.4.0, Screen F spec v0.4.0 and their BFF specs v0.4.0, with the Loan Risk State Standard
+v0.1.0. It needs the matching BFF change (crypto-credit-api-py PR #5); against the BFF on `main` the Risk State
+fields are missing.
 
 ## Changes
 
-- `application/dtos/screens.ts`: Screen A and F read models. Money, prices and quantities stay decimal strings.
-- `application/ports/IBffClient.ts`, `infrastructure/bff/FetchBffClient.ts`: GetPortfolioSecuredness,
-  GetConcentrationAnalysis, GetLtvTimeSeries, GetDrawdownAnalysis, with abort signals.
-- **Fix:** the valuation stream listened on `onmessage`, but the BFF names its events (`valuation`, `heartbeat`), so
-  no frame ever arrived. It now listens for `valuation` and maps frames to a typed `CollateralValuation`.
-- `application/screens/presentation.ts`: S7 rules as pure functions. Money is formatted with exact half-even rounding
-  from the decimal string; securedness, risk state, 24h change, staleness and drawdown bands; Screen F date rules.
-- `presentation/components/screens/PortfolioSecurednessScreen.tsx`: summary bar, sortable and filterable loan
-  table, deterioration waterfall, concentration by asset, regime override, freshness indicator, 60 s poll, 15 s
-  timeout, error and retry banners. Spot prices tick from the valuation stream, and a price move refreshes
-  securedness at most every 30 s. Calendar shows as unavailable (deferred, §4).
-- `presentation/components/screens/DrawdownHistoryScreen.tsx`: LTV chart with the four margin levels and regime
-  overlay, drawdown table (drill down to a loan and back), 5-point frequency histogram, date range checks
-  (no future end, at most 36 months), data-as-of indicator. Margin call history and model validation show as
-  unavailable (Margin Monitor in screen-g-workflow; model validation outside the MVP).
-- `application/shell/screenRegister.ts`: Screen G is built in `screen-g-workflow` (register v0.1.1).
+- `application/dtos/screens.ts`: `RiskState` is `GREEN` / `AMBER` / `RED`. Rows carry `riskStateComplete`,
+  `riskStateDrivers`, `riskReview` and `riskDimensions` (dimension, status incl. `GREY` and `NOT_APPLICABLE`, reason,
+  operation status, flags, as of); the summary carries `incompleteRiskStateCount`. `marginCallTriggerLtv` is gone.
+- `infrastructure/bff/FetchBffClient.ts`: maps the new fields; no longer reads `margin_call_trigger_ltv`.
+- `application/screens/presentation.ts`: labels Green, Amber, Red; S7 colours (Green #1a7a1a, Amber #f5c842, Red
+  #c0392b bold, Grey #95a5a6 for unknown, no badge for not applicable); dimension names; "Refresh due" and
+  "Credit review" labels.
+- `presentation/components/screens/PortfolioSecurednessScreen.tsx` (SC-PS-03, SC-PS-10): the badge names its drivers,
+  shows "Refresh due" for a performance refresh, and is dashed and marked "(incomplete)" when a dimension is unknown.
+  Clicking the badge opens the row to every dimension with its status, reason and any operation status; drivers are
+  outlined. The filter offers Green, Amber and Red. The summary shows counts for the three states and, when any,
+  the number of incomplete states. The Critical pulse is gone. The screen never derives a state from securedness.
+- `presentation/components/screens/DrawdownHistoryScreen.tsx`: the Margin Call line is removed; the chart draws
+  Initial LTV, "Maintenance (margin call)" in #e67e22, and Liquidation, as Screen F S7 v0.4.0 says.
 
 ## Tests
 
-693 passing (`jest`), `tsc --noEmit` and `next build` clean, no new lint errors. Component tests are named by
-scenario: SC-PS-01, 02, 04, 09, 10, 12, 13, 15, 16, 19 to 22; SC-DH-01, 03, 04, 11 to 13, 15 to 19. The client
-parsers were also checked against real responses from the BFF branch.
+`tsc --noEmit` clean, `eslint` no errors (only warnings already on `main`), `jest` 700 passing. New or rewritten:
+SC-PS-03 (Red badge with driver and the dimension view; Amber with "Refresh due"; Green marked incomplete with a low
+securedness, so the state is not derived from it), SC-PS-10 with the Red filter, the RAG presentation rules, the BFF
+client mapping of every new field, and Screen F's three level lines.
 
 ## Security
 
-- No token or secret in the browser; calls are same-origin with the session cookie, and a 401 ends the session.
-- Nothing is stored in localStorage or sessionStorage; screen state is in memory only.
-- Every role check is the BFF's; the screen shows the permission message on 403.
+No new data, routes or outbound calls. Reasons come from the BFF as text and are rendered as text.
 
 ## Follow-ups
 
-- Screen A SC-PS-03 labels states "Normal / At Risk / Under-secured / Critical", which differs from the contract's
-  five states and the S7 badge names used here. To fix in the screen spec.
-- Export (CSV, PDF, PNG) is OP-0804, outside the MVP slice.
+- Margin operation status (for example an issued call) appears once the Margin Monitor reports it
+  (screen-g-workflow).

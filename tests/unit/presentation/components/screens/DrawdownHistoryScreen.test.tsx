@@ -36,8 +36,8 @@ describe('Screen F, Drawdown & LTV History', () => {
     show();
     const levels = await screen.findByTestId('margin-levels');
     expect(levels).toHaveTextContent('Initial LTV: 52.0%');
-    expect(levels).toHaveTextContent('Maintenance: 66.0%');
-    expect(levels).toHaveTextContent('Margin Call: 66.0%');
+    expect(levels).toHaveTextContent('Maintenance (margin call): 66.0%');
+    expect(levels).not.toHaveTextContent('Margin Call:');
     expect(levels).toHaveTextContent('Liquidation: 86.0%');
     expect(levels).toHaveTextContent('Regime NORMAL from 2025-12-14');
   });

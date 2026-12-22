@@ -25,8 +25,10 @@ describe('Screen A, Portfolio Securedness', () => {
     expect(screen.getByTestId('securedness-ratio')).toHaveTextContent('0.95');
     expect(screen.getByTestId('unsecured')).toHaveTextContent('$1,200,000');
     expect(screen.getByTestId('unsecured')).toHaveClass('text-danger');
-    expect(screen.getByTestId('risk-counts')).toHaveTextContent('Normal: 1');
-    expect(screen.getByTestId('risk-counts')).toHaveTextContent('Under-secured: 1');
+    expect(screen.getByTestId('risk-counts')).toHaveTextContent('Green: 1');
+    expect(screen.getByTestId('risk-counts')).toHaveTextContent('Amber: 0');
+    expect(screen.getByTestId('risk-counts')).toHaveTextContent('Red: 1');
+    expect(screen.queryByTestId('incomplete-count')).not.toBeInTheDocument();
     expect(screen.getByText(LIMITATION_NOTE)).toBeInTheDocument();
   });
 
@@ -39,8 +41,47 @@ describe('Screen A, Portfolio Securedness', () => {
       expect(screen.getByRole('columnheader', { name: new RegExp(name) })).toBeInTheDocument();
     }
     const second = within(rows[1]);
-    expect(second.getByTestId('risk-state')).toHaveTextContent('Under-secured');
+    expect(second.getByTestId('risk-state')).toHaveTextContent('Red');
     expect(second.getByText(/0\.88/)).toBeInTheDocument();
+  });
+
+  it('SC-PS-03: a Red badge names its driver and the row opens to every dimension', async () => {
+    show();
+    const rows = await screen.findAllByTestId('loan-row');
+    const red = within(rows[1]);
+    expect(red.getByTestId('risk-state')).toHaveTextContent('Red');
+    expect(red.getByTestId('risk-state')).toHaveStyle({ background: '#c0392b' });
+    expect(red.getByTestId('risk-drivers')).toHaveTextContent('Margin');
+    expect(screen.queryByTestId('risk-dimensions')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Risk dimensions for LOAN-005' }));
+    const dims = await screen.findAllByTestId('risk-dimension');
+    expect(dims.map((d) => d.getAttribute('data-status'))).toEqual(['AMBER', 'RED', 'GREY']);
+    expect(dims[1]).toHaveTextContent('Margin');
+    expect(dims[1]).toHaveTextContent('margin call needed');
+    expect(dims[2]).toHaveTextContent('Unknown');
+    expect(dims[2]).toHaveTextContent('No payment or margin delivery records');
+  });
+
+  it('SC-PS-03: two Ambers show "Refresh due"; an incomplete state is dashed and marked', async () => {
+    const client = fakeScreenClient();
+    client.securedness = [
+      portfolio({
+        loans: [
+          row({ loanId: 'LOAN-004', riskState: 'AMBER', riskReview: 'PERFORMANCE_REFRESH', riskStateDrivers: ['MARGIN', 'BORROWER'] }),
+          // Green with low securedness: the screen shows the BFF's state, never one derived from securedness.
+          row({ loanId: 'LOAN-009', riskState: 'GREEN', riskStateComplete: false, securedness: 0.7 }),
+        ],
+      }),
+    ];
+    show(client);
+    const rows = await screen.findAllByTestId('loan-row');
+    expect(within(rows[0]).getByTestId('risk-state')).toHaveTextContent('Amber');
+    expect(within(rows[0]).getByTestId('risk-review')).toHaveTextContent('Refresh due');
+    expect(within(rows[0]).getByTestId('risk-drivers')).toHaveTextContent('Margin, Borrower');
+    const incomplete = within(rows[1]).getByTestId('risk-state');
+    expect(incomplete).toHaveTextContent('Green (incomplete)');
+    expect(incomplete).toHaveAttribute('data-complete', 'false');
+    expect(incomplete.style.outline).toContain('dashed');
   });
 
   it('sorting a column asks the BFF again, toggling direction', async () => {
@@ -83,8 +124,8 @@ describe('Screen A, Portfolio Securedness', () => {
   it('SC-PS-10: filters go to the BFF, and borrower search on submit', async () => {
     const client = show();
     await screen.findAllByTestId('loan-row');
-    fireEvent.click(screen.getByLabelText('Critical'));
-    await waitFor(() => expect(client.securednessCalls.at(-1)?.riskStates).toEqual(['CRITICAL']));
+    fireEvent.click(screen.getByLabelText('Red'));
+    await waitFor(() => expect(client.securednessCalls.at(-1)?.riskStates).toEqual(['RED']));
     fireEvent.click(screen.getByLabelText('ETH'));
     await waitFor(() => expect(client.securednessCalls.at(-1)?.assets).toEqual(['ETH']));
     fireEvent.change(screen.getByLabelText('Borrower search'), { target: { value: ' capital ' } });

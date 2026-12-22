@@ -92,7 +92,8 @@ describe('FetchBffClient', () => {
           portfolio_securedness_ratio: null,
           total_unsecured_exposure: null,
           loan_count: 1,
-          loans_by_risk_state: { NORMAL: 1 },
+          loans_by_risk_state: { GREEN: 0, AMBER: 0, RED: 1 },
+          incomplete_risk_state_count: 1,
           notional_change_24h: '0',
           crv_change_24h: null,
         },
@@ -109,7 +110,14 @@ describe('FetchBffClient', () => {
             unsecured_amount: null,
             maintenance_margin_distance_pct: 29.51,
             liquidation_horizon_hours: null,
-            risk_state: 'NORMAL',
+            risk_state: 'RED',
+            risk_state_complete: false,
+            risk_state_drivers: ['MARGIN'],
+            risk_review: 'NONE',
+            risk_dimensions: [
+              { dimension: 'MARGIN', status: 'RED', reason: 'r', operation_status: null, flags: ['X'], as_of: '2026-12-14T09:00:00Z' },
+              { dimension: 'BREACH', status: 'GREY', reason: 'No payment or margin delivery records', operation_status: null, flags: [], as_of: null },
+            ],
             securedness_change_24h: null,
             change_driver: 'PRICE',
             regime: 'stress_95',
@@ -122,20 +130,28 @@ describe('FetchBffClient', () => {
     );
     const result = await new FetchBffClient({ fetch }).getPortfolioSecuredness({
       regimeOverride: 'STRESS_95',
-      riskStates: ['CRITICAL', 'WATCH'],
+      riskStates: ['AMBER', 'RED'],
       assets: ['BTC'],
       borrower: 'Capital & Co',
       sortBy: 'securedness',
       sortDirection: 'ASC',
     });
     expect(fetch.mock.calls[0][0]).toBe(
-      '/api/v1/portfolio/securedness?regime_override=STRESS_95&filter_risk_state=CRITICAL&filter_risk_state=WATCH' +
+      '/api/v1/portfolio/securedness?regime_override=STRESS_95&filter_risk_state=AMBER&filter_risk_state=RED' +
         '&filter_asset=BTC&filter_borrower=Capital+%26+Co&sort_by=securedness&sort_direction=ASC',
     );
     expect(result.loans[0].spotPrice).toBe('95000.123456789012345');
     expect(result.loans[0].securedness).toBeNull();
     expect(result.summary.aggregateCrv).toBeNull();
     expect(result.regimeIsOverride).toBe(true);
+    expect(result.summary.loansByRiskState).toEqual({ GREEN: 0, AMBER: 0, RED: 1 });
+    expect(result.summary.incompleteRiskStateCount).toBe(1);
+    const loan = result.loans[0];
+    expect([loan.riskState, loan.riskStateComplete, loan.riskStateDrivers, loan.riskReview]).toEqual(['RED', false, ['MARGIN'], 'NONE']);
+    expect(loan.riskDimensions).toEqual([
+      { dimension: 'MARGIN', status: 'RED', reason: 'r', operationStatus: null, flags: ['X'], asOf: '2026-12-14T09:00:00Z' },
+      { dimension: 'BREACH', status: 'GREY', reason: 'No payment or margin delivery records', operationStatus: null, flags: [], asOf: null },
+    ]);
   });
 
   it('asks for Screen F series and drawdowns by date range', async () => {
@@ -149,7 +165,7 @@ describe('FetchBffClient', () => {
               start_date: '2026-01-01',
               end_date: '2026-01-02',
               last_snapshot_timestamp: '2026-01-03T00:00:00Z',
-              margin_levels: { initial_ltv: 0.49, maintenance_margin_ltv: 0.7, margin_call_trigger_ltv: 0.7, liquidation_trigger_ltv: 0.9 },
+              margin_levels: { initial_ltv: 0.49, maintenance_margin_ltv: 0.7, liquidation_trigger_ltv: 0.9 },
               ltv_series: [{ date: '2026-01-01', ltv: 0.49, collateral_value: '30400000.00', loan_balance: '15000000.00' }],
               regime_periods: [{ start_date: '2026-01-01', end_date: null, regime: 'normal' }],
               margin_events: [],
