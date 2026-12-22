@@ -1,8 +1,5 @@
-import { MVP_SCREENS } from '@/application/shell/screenRegister';
-import { ScreenPlaceholder } from '@/presentation/components/shell/ShellPages';
-
-const screen = MVP_SCREENS[0];
+import { PortfolioSecurednessPage } from '@/presentation/components/screens/ScreenPages';
 
 export default function Page() {
-  return <ScreenPlaceholder screenId={screen.screenId} name={screen.name} builtIn={screen.builtIn} />;
+  return <PortfolioSecurednessPage />;
 }

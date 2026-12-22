@@ -86,6 +86,18 @@ function fakeClient(session: SessionSummary | null, environment: Environment = '
       return null;
     },
     streamCollateralValuations: () => ({ close: () => undefined }),
+    getPortfolioSecuredness: async () => {
+      throw new Error('not used');
+    },
+    getConcentration: async () => {
+      throw new Error('not used');
+    },
+    getLtvTimeSeries: async () => {
+      throw new Error('not used');
+    },
+    getDrawdownAnalysis: async () => {
+      throw new Error('not used');
+    },
   };
   return fake;
 }

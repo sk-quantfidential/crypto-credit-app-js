@@ -78,4 +78,163 @@ describe('FetchBffClient', () => {
     expect(context.runtime.standIns[0].owner).toBe('Loan Service');
     expect(context.communication.serverCertNotAfter).toBeNull();
   });
+
+  it('builds the Screen A query with repeated filters and keeps money as strings', async () => {
+    const fetch = jest.fn(async (_url: string, _init?: RequestInit) =>
+      respond(200, {
+        timestamp: '2026-12-14T09:00:00Z',
+        regime: 'stress_95',
+        regime_is_override: true,
+        market_data_age_seconds: 4,
+        portfolio_summary: {
+          total_loan_notional: '96000000.00',
+          aggregate_crv: null,
+          portfolio_securedness_ratio: null,
+          total_unsecured_exposure: null,
+          loan_count: 1,
+          loans_by_risk_state: { NORMAL: 1 },
+          notional_change_24h: '0',
+          crv_change_24h: null,
+        },
+        loans: [
+          {
+            loan_id: 'LOAN-001',
+            borrower: 'B',
+            loan_balance: '15000000.00',
+            collateral_asset: 'BTC',
+            collateral_quantity: '320',
+            spot_price: '95000.123456789012345',
+            crv: null,
+            securedness: null,
+            unsecured_amount: null,
+            maintenance_margin_distance_pct: 29.51,
+            liquidation_horizon_hours: null,
+            risk_state: 'NORMAL',
+            securedness_change_24h: null,
+            change_driver: 'PRICE',
+            regime: 'stress_95',
+            crv_age_seconds: 4,
+          },
+        ],
+        deterioration_waterfall: [],
+        pagination: { page: 1, page_size: 50, total_count: 1, total_pages: 1 },
+      }),
+    );
+    const result = await new FetchBffClient({ fetch }).getPortfolioSecuredness({
+      regimeOverride: 'STRESS_95',
+      riskStates: ['CRITICAL', 'WATCH'],
+      assets: ['BTC'],
+      borrower: 'Capital & Co',
+      sortBy: 'securedness',
+      sortDirection: 'ASC',
+    });
+    expect(fetch.mock.calls[0][0]).toBe(
+      '/api/v1/portfolio/securedness?regime_override=STRESS_95&filter_risk_state=CRITICAL&filter_risk_state=WATCH' +
+        '&filter_asset=BTC&filter_borrower=Capital+%26+Co&sort_by=securedness&sort_direction=ASC',
+    );
+    expect(result.loans[0].spotPrice).toBe('95000.123456789012345');
+    expect(result.loans[0].securedness).toBeNull();
+    expect(result.summary.aggregateCrv).toBeNull();
+    expect(result.regimeIsOverride).toBe(true);
+  });
+
+  it('asks for Screen F series and drawdowns by date range', async () => {
+    const fetch = jest.fn(async (url: string, _init?: RequestInit) =>
+      respond(
+        200,
+        url.startsWith('/api/v1/history/ltv')
+          ? {
+              loan_id: 'LOAN-001',
+              asset: 'BTC',
+              start_date: '2026-01-01',
+              end_date: '2026-01-02',
+              last_snapshot_timestamp: '2026-01-03T00:00:00Z',
+              margin_levels: { initial_ltv: 0.49, maintenance_margin_ltv: 0.7, margin_call_trigger_ltv: 0.7, liquidation_trigger_ltv: 0.9 },
+              ltv_series: [{ date: '2026-01-01', ltv: 0.49, collateral_value: '30400000.00', loan_balance: '15000000.00' }],
+              regime_periods: [{ start_date: '2026-01-01', end_date: null, regime: 'normal' }],
+              margin_events: [],
+            }
+          : {
+              period_start: '2026-01-01',
+              period_end: '2026-01-02',
+              loan_count: 1,
+              loan_drawdowns: [
+                {
+                  loan_id: 'LOAN-001',
+                  asset: 'BTC',
+                  max_drawdown_pct: 0.25,
+                  drawdown_duration_hours: 240,
+                  recovery_duration_hours: null,
+                  predicted_max_drawdown_pct: null,
+                  drawdown_start_date: '2026-01-01',
+                  regime_at_trough: 'normal',
+                },
+              ],
+              frequency_distribution: [{ bin_lower_pct: 0.25, bin_upper_pct: 0.3, count: 1 }],
+              predicted_distribution: [],
+            },
+      ),
+    );
+    const client = new FetchBffClient({ fetch });
+    const series = await client.getLtvTimeSeries({ loanId: 'LOAN-001', startDate: '2026-01-01', endDate: '2026-01-02', includeRegimeOverlay: false });
+    const drawdowns = await client.getDrawdownAnalysis({ asset: 'BTC', startDate: '2026-01-01', endDate: '2026-01-02' });
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/history/ltv?loan_id=LOAN-001&start_date=2026-01-01&end_date=2026-01-02&include_regime_overlay=false');
+    expect(fetch.mock.calls[1][0]).toBe('/api/v1/history/drawdown?asset=BTC&start_date=2026-01-01&end_date=2026-01-02');
+    expect(series.marginLevels.liquidationTriggerLtv).toBe(0.9);
+    expect(series.series[0].collateralValue).toBe('30400000.00');
+    expect(series.regimePeriods[0].endDate).toBeNull();
+    expect(drawdowns.loans[0].recoveryDurationHours).toBeNull();
+    expect(drawdowns.frequency).toEqual([{ lowerPct: 0.25, upperPct: 0.3, count: 1 }]);
+  });
+
+  it('passes the abort signal through', async () => {
+    const fetch = jest.fn(async (_url: string, _init?: RequestInit) => respond(200, { entries: [] }));
+    const controller = new AbortController();
+    await new FetchBffClient({ fetch }).getConcentration(controller.signal);
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/portfolio/concentration?dimension=ASSET');
+    expect(fetch.mock.calls[0][1]?.signal).toBe(controller.signal);
+  });
+
+  it('listens for the stream\'s named valuation events', () => {
+    const listeners: Record<string, (event: Event) => void> = {};
+    const source = {
+      addEventListener: (name: string, fn: (event: Event) => void) => {
+        listeners[name] = fn;
+      },
+      onerror: null as (() => void) | null,
+      close: jest.fn(),
+    };
+    const frames: unknown[] = [];
+    const errors = jest.fn();
+    const client = new FetchBffClient({ eventSource: () => source as unknown as EventSource });
+    const stream = client.streamCollateralValuations((f) => frames.push(f), errors);
+    listeners.valuation({
+      data: JSON.stringify({
+        loan_id: 'LOAN-001',
+        asset: 'BTC',
+        price: '95000.10',
+        collateral_value_usd: '30400032.00',
+        ltv: '0.493421',
+        distance_to_margin_call_pct: '29.51',
+        price_event_time: '2026-12-14T09:00:00Z',
+        stale: false,
+      }),
+    } as MessageEvent);
+    listeners.valuation({ data: 'not json' } as MessageEvent);
+    expect(frames).toEqual([
+      {
+        loanId: 'LOAN-001',
+        asset: 'BTC',
+        price: '95000.10',
+        collateralValueUsd: '30400032.00',
+        ltv: '0.493421',
+        distanceToMarginCallPct: '29.51',
+        priceEventTime: '2026-12-14T09:00:00Z',
+        stale: false,
+      },
+    ]);
+    expect(errors).toHaveBeenCalledTimes(1);
+    stream.close();
+    expect(source.close).toHaveBeenCalled();
+  });
 });
