@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Screen F, Drawdown & LTV History (TSE app_drawdown_ltv_history_screen_spec.md v0.3.0; BFF spec v0.3.1;
+ * Screen F, Drawdown & LTV History (TSE app_drawdown_ltv_history_screen_spec.md v0.4.0; BFF spec v0.4.0;
  * MVP rules app_mvp_bff_endpoints.md v0.2.0 sections 4 and 7.3).
  *
  * Read-only and historic: no auto-poll. Panel 1 (LTV time series) and Panel 2 (drawdown analysis) are served; margin
@@ -53,8 +53,7 @@ const REGIME_FILL: Record<string, { colour: string; opacity: number }> = {
 
 const LEVEL_LINES = [
   { key: 'initialLtv', label: 'Initial LTV', colour: '#27ae60', width: 1 },
-  { key: 'maintenanceMarginLtv', label: 'Maintenance', colour: '#f39c12', width: 1 },
-  { key: 'marginCallTriggerLtv', label: 'Margin Call', colour: '#e67e22', width: 1 },
+  { key: 'maintenanceMarginLtv', label: 'Maintenance (margin call)', colour: '#e67e22', width: 1 },
   { key: 'liquidationTriggerLtv', label: 'Liquidation', colour: '#e74c3c', width: 2 },
 ] as const;
 

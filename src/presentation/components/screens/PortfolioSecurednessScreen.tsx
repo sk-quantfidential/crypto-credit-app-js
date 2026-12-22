@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * Screen A, Portfolio Securedness (TSE app_portfolio_securedness_screen_spec.md v0.3.0; BFF spec v0.3.1;
- * MVP rules app_mvp_bff_endpoints.md v0.2.0 section 7.2).
+ * Screen A, Portfolio Securedness (TSE app_portfolio_securedness_screen_spec.md v0.4.0; BFF spec v0.4.0;
+ * MVP rules app_mvp_bff_endpoints.md v0.2.0 section 7.2). The Risk State and its dimensions come from the BFF, per the
+ * Loan Risk State Standard v0.1.0; the screen never derives them.
  *
  * Read-only. Data comes from GetPortfolioSecuredness and GetConcentrationAnalysis, polled every 60 seconds; spot prices
  * tick from the collateral valuation stream, and a price move asks for fresh securedness at most every 30 seconds.
@@ -28,9 +29,13 @@ import { BffError, type IBffClient } from '@/application/ports/IBffClient';
 import {
   CHANGE_ICON,
   NO_VALUE,
+  DIMENSION_STATUS_LABEL,
+  RISK_REVIEW_LABEL,
   RISK_STATE_BAND,
   RISK_STATE_LABEL,
   changeDirection,
+  dimensionBand,
+  dimensionName,
   crvFreshness,
   formatAge,
   formatChange,
@@ -95,16 +100,76 @@ function toggle<T>(values: readonly T[], value: T): T[] {
   return values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
 }
 
-function Badge({ state }: { state: RiskState }) {
-  const band = RISK_STATE_BAND[state];
+/** SC-PS-03 and S7: the RAG badge names its drivers, says when a refresh or review is due, and is dashed and marked
+ * "incomplete" when a dimension is unknown. */
+function RiskBadge({ row }: { row: LoanSecurednessRow }) {
+  const band = RISK_STATE_BAND[row.riskState];
+  const label = RISK_STATE_LABEL[row.riskState] ?? row.riskState;
+  const review = RISK_REVIEW_LABEL[row.riskReview] ?? null;
+  const drivers = row.riskStateDrivers.map(dimensionName).join(', ');
   return (
-    <span
-      data-testid="risk-state"
-      className={`px-2 py-0.5 rounded text-xs whitespace-nowrap ${state === 'CRITICAL' ? 'animate-pulse ring-2 ring-danger' : ''}`}
-      style={{ background: band.background, color: band.text, fontWeight: band.bold ? 700 : 400 }}
-    >
-      {RISK_STATE_LABEL[state] ?? state}
+    <span className="flex flex-wrap items-center gap-1">
+      <span
+        data-testid="risk-state"
+        data-complete={row.riskStateComplete ? 'true' : 'false'}
+        className="px-2 py-0.5 rounded text-xs whitespace-nowrap"
+        style={{
+          background: band?.background,
+          color: band?.text,
+          fontWeight: band?.bold ? 700 : 400,
+          outline: row.riskStateComplete ? undefined : '2px dashed currentColor',
+          outlineOffset: row.riskStateComplete ? undefined : '1px',
+        }}
+      >
+        {label}
+        {row.riskStateComplete ? '' : ' (incomplete)'}
+      </span>
+      {drivers ? (
+        <span data-testid="risk-drivers" className="text-xs text-text-secondary">
+          {drivers}
+        </span>
+      ) : null}
+      {review ? (
+        <span data-testid="risk-review" className="text-xs font-semibold">
+          {review}
+        </span>
+      ) : null}
     </span>
+  );
+}
+
+/** The row's dimensions with status, reason and any operation status; drivers are highlighted (S2 Risk Dimensions). */
+function RiskDimensions({ row }: { row: LoanSecurednessRow }) {
+  return (
+    <ul className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 py-2" data-testid="risk-dimensions">
+      {row.riskDimensions.map((d) => {
+        const band = dimensionBand(d.status);
+        const driver = row.riskStateDrivers.includes(d.dimension);
+        return (
+          <li
+            key={d.dimension}
+            data-testid="risk-dimension"
+            data-dimension={d.dimension}
+            data-status={d.status}
+            className={`rounded p-2 border ${driver ? 'border-2 border-text-primary' : 'border-border'}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold">{dimensionName(d.dimension)}</span>
+              {band ? (
+                <span className="px-2 py-0.5 rounded text-xs" style={{ background: band.background, color: band.text, fontWeight: band.bold ? 700 : 400 }}>
+                  {DIMENSION_STATUS_LABEL[d.status] ?? d.status}
+                </span>
+              ) : (
+                <span className="text-xs text-text-secondary">{DIMENSION_STATUS_LABEL[d.status] ?? d.status}</span>
+              )}
+            </div>
+            <p className="text-xs text-text-secondary mt-1">{d.reason}</p>
+            {d.operationStatus ? <p className="text-xs mt-1">Operation: {d.operationStatus}</p> : null}
+            {d.flags.length > 0 ? <p className="text-xs mt-1">{d.flags.join(', ')}</p> : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -212,6 +277,7 @@ export function PortfolioSecurednessScreen({
   const [lastSuccess, setLastSuccess] = useState<Date | null>(null);
   const [live, setLive] = useState<Record<string, CollateralValuation>>({});
   const [reload, setReload] = useState(0);
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const lastLiveRefresh = useRef(0);
   const nowRef = useRef(now);
   const acceptedOverride = useRef<RegimeOverride>('AUTO');
@@ -433,6 +499,11 @@ export function PortfolioSecurednessScreen({
                   {RISK_STATE_LABEL[state]}: {summary.loansByRiskState[state] ?? 0}
                 </span>
               ))}
+              {summary.incompleteRiskStateCount > 0 ? (
+                <span className="whitespace-nowrap text-warning" data-testid="incomplete-count">
+                  Incomplete: {summary.incompleteRiskStateCount}
+                </span>
+              ) : null}
             </dd>
           </div>
         </dl>
@@ -511,8 +582,10 @@ export function PortfolioSecurednessScreen({
               <tbody>
                 {data.loans.map((row) => {
                   const tick = live[row.loanId];
+                  const open = openRow === row.loanId;
                   return (
-                    <tr key={row.loanId} data-testid="loan-row" className="border-b border-border/50">
+                    <React.Fragment key={row.loanId}>
+                    <tr data-testid="loan-row" className="border-b border-border/50">
                       <td className="py-2 pr-3">{row.borrower}</td>
                       <td className="pr-3">{row.loanId}</td>
                       <td className="pr-3">{formatUsd(row.loanBalance)}</td>
@@ -529,7 +602,15 @@ export function PortfolioSecurednessScreen({
                       <td className="pr-3">{row.maintenanceMarginDistancePct.toFixed(1)}%</td>
                       <td className="pr-3">{row.liquidationHorizonHours === null ? NO_VALUE : `${row.liquidationHorizonHours.toFixed(1)}h`}</td>
                       <td className="pr-3">
-                        <Badge state={row.riskState} />
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          aria-label={`Risk dimensions for ${row.loanId}`}
+                          onClick={() => setOpenRow(open ? null : row.loanId)}
+                          className="text-left"
+                        >
+                          <RiskBadge row={row} />
+                        </button>
                       </td>
                       <td className="pr-3">
                         <ChangeCell change={row.securednessChange24h} />
@@ -537,6 +618,14 @@ export function PortfolioSecurednessScreen({
                       <td className="pr-3">{row.changeDriver}</td>
                       <td className="pr-3">{regimeLabel(row.regime)}</td>
                     </tr>
+                    {open ? (
+                      <tr className="border-b border-border/50">
+                        <td colSpan={COLUMNS.length}>
+                          <RiskDimensions row={row} />
+                        </td>
+                      </tr>
+                    ) : null}
+                    </React.Fragment>
                   );
                 })}
               </tbody>

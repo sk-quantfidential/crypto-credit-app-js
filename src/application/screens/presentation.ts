@@ -5,7 +5,7 @@
  * Money is formatted from its decimal string with exact half-even rounding; it never passes through a float.
  */
 
-import type { RiskState } from '@/application/dtos/screens';
+import type { DimensionStatus, RiskReview, RiskState } from '@/application/dtos/screens';
 import { Decimal, isDecimalString } from '@/domain/value-objects/Decimal';
 
 export interface Band {
@@ -70,20 +70,52 @@ export function securednessBand(value: number | null): Band | null {
 }
 
 export const RISK_STATE_LABEL: Readonly<Record<RiskState, string>> = {
-  NORMAL: 'Normal',
-  WATCH: 'Watch',
-  MARGIN_RISK: 'Margin Risk',
-  UNDER_SECURED: 'Under-secured',
-  CRITICAL: 'Critical',
+  GREEN: 'Green',
+  AMBER: 'Amber',
+  RED: 'Red',
 };
 
-/** Risk state badge colours (S7); Critical also pulses. */
+/** Risk State badge colours (S7 Risk State Badge Colours); Red text is bold. */
 export const RISK_STATE_BAND: Readonly<Record<RiskState, Band>> = {
-  NORMAL: GREEN,
-  WATCH: AMBER,
-  MARGIN_RISK: ORANGE,
-  UNDER_SECURED: RED,
-  CRITICAL: DARK_RED,
+  GREEN,
+  AMBER,
+  RED: { background: '#c0392b', text: '#ffffff', bold: true },
+};
+
+const GREY: Band = { background: '#95a5a6', text: '#000000' };
+
+export const DIMENSION_STATUS_LABEL: Readonly<Record<DimensionStatus, string>> = {
+  ...RISK_STATE_LABEL,
+  GREY: 'Unknown',
+  NOT_APPLICABLE: 'Not applicable',
+};
+
+/** Dimension status colours: the Risk State colours, Grey for unknown, and no badge for not applicable (S7). */
+export function dimensionBand(status: DimensionStatus): Band | null {
+  if (status === 'NOT_APPLICABLE') return null;
+  if (status === 'GREY') return GREY;
+  return RISK_STATE_BAND[status];
+}
+
+const DIMENSION_NAME: Readonly<Record<string, string>> = {
+  LIQUIDATION: 'Liquidation',
+  MARGIN: 'Margin',
+  BREACH: 'Breach',
+  BORROWER: 'Borrower',
+  COLLATERAL: 'Collateral',
+  CUSTODY: 'Custody',
+  ESCALATION: 'Escalation',
+};
+
+/** "MARGIN" -> "Margin"; an unknown dimension shows as sent. */
+export function dimensionName(dimension: string): string {
+  return DIMENSION_NAME[dimension] ?? dimension;
+}
+
+export const RISK_REVIEW_LABEL: Readonly<Record<RiskReview, string | null>> = {
+  NONE: null,
+  PERFORMANCE_REFRESH: 'Refresh due',
+  CREDIT_REVIEW: 'Credit review',
 };
 
 export type ChangeDirection = 'up' | 'flat' | 'down' | 'severe' | 'unknown';

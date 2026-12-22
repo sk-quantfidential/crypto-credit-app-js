@@ -4,7 +4,12 @@
 
 import { describe, expect, it } from '@jest/globals';
 import {
+  RISK_REVIEW_LABEL,
+  RISK_STATE_BAND,
+  RISK_STATE_LABEL,
   changeDirection,
+  dimensionBand,
+  dimensionName,
   crvFreshness,
   dataAsOf,
   defaultRange,
@@ -112,5 +117,27 @@ describe('Screen F rules', () => {
     expect(validateRange('2022-11-01', '2026-03-01', now)).toBe('Maximum date range is 36 months');
     expect(validateRange('2023-03-10', '2026-03-10', now)).toBeNull();
     expect(validateRange('01/01/2026', '2026-03-01', now)).toBe('Enter dates as YYYY-MM-DD');
+  });
+});
+
+describe('Risk State presentation (Screen A S7 Risk State Badge Colours)', () => {
+  it('has three states with the spec colours; Red is bold', () => {
+    expect(RISK_STATE_LABEL).toEqual({ GREEN: 'Green', AMBER: 'Amber', RED: 'Red' });
+    expect(RISK_STATE_BAND.GREEN.background).toBe('#1a7a1a');
+    expect(RISK_STATE_BAND.AMBER).toMatchObject({ background: '#f5c842', text: '#000000' });
+    expect(RISK_STATE_BAND.RED).toMatchObject({ background: '#c0392b', bold: true });
+  });
+
+  it('colours dimensions like states, Grey for unknown, no badge for not applicable', () => {
+    expect(dimensionBand('RED')).toBe(RISK_STATE_BAND.RED);
+    expect(dimensionBand('GREY')?.background).toBe('#95a5a6');
+    expect(dimensionBand('NOT_APPLICABLE')).toBeNull();
+  });
+
+  it('names dimensions and reviews', () => {
+    expect(dimensionName('ESCALATION')).toBe('Escalation');
+    expect(dimensionName('NEW_ONE')).toBe('NEW_ONE');
+    expect(RISK_REVIEW_LABEL.PERFORMANCE_REFRESH).toBe('Refresh due');
+    expect(RISK_REVIEW_LABEL.NONE).toBeNull();
   });
 });
