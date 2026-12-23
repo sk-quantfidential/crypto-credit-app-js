@@ -168,9 +168,9 @@ export function crvFreshness(seconds: number): Freshness {
   return 'fresh';
 }
 
-/** "stress_95" or "normal (degraded)" as the header shows it: "STRESS-95". */
+/** "severe_stress" or "normal (degraded)" as the header shows it: "SEVERE STRESS". */
 export function regimeLabel(regime: string): string {
-  return regime.replace(/_/g, '-').toUpperCase();
+  return regime.replace(/_/g, ' ').toUpperCase();
 }
 
 // Screen F ---------------------------------------------------------------------------------------------------------

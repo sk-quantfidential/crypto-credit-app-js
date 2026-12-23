@@ -83,7 +83,7 @@ describe('FetchBffClient', () => {
     const fetch = jest.fn(async (_url: string, _init?: RequestInit) =>
       respond(200, {
         timestamp: '2026-12-14T09:00:00Z',
-        regime: 'stress_95',
+        regime: 'stress',
         regime_is_override: true,
         market_data_age_seconds: 4,
         portfolio_summary: {
@@ -120,7 +120,7 @@ describe('FetchBffClient', () => {
             ],
             securedness_change_24h: null,
             change_driver: 'PRICE',
-            regime: 'stress_95',
+            regime: 'stress',
             crv_age_seconds: 4,
           },
         ],
@@ -129,7 +129,7 @@ describe('FetchBffClient', () => {
       }),
     );
     const result = await new FetchBffClient({ fetch }).getPortfolioSecuredness({
-      regimeOverride: 'STRESS_95',
+      regimeOverride: 'STRESS',
       riskStates: ['AMBER', 'RED'],
       assets: ['BTC'],
       borrower: 'Capital & Co',
@@ -137,7 +137,7 @@ describe('FetchBffClient', () => {
       sortDirection: 'ASC',
     });
     expect(fetch.mock.calls[0][0]).toBe(
-      '/api/v1/portfolio/securedness?regime_override=STRESS_95&filter_risk_state=AMBER&filter_risk_state=RED' +
+      '/api/v1/portfolio/securedness?regime_override=STRESS&filter_risk_state=AMBER&filter_risk_state=RED' +
         '&filter_asset=BTC&filter_borrower=Capital+%26+Co&sort_by=securedness&sort_direction=ASC',
     );
     expect(result.loans[0].spotPrice).toBe('95000.123456789012345');

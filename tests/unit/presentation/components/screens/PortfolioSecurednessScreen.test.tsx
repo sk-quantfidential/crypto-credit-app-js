@@ -103,12 +103,12 @@ describe('Screen A, Portfolio Securedness', () => {
 
   it('SC-PS-09: a regime override is sent and shown in the header', async () => {
     const client = fakeScreenClient();
-    client.securedness = [portfolio(), portfolio({ regime: 'stress_95', regimeIsOverride: true })];
+    client.securedness = [portfolio(), portfolio({ regime: 'stress', regimeIsOverride: true })];
     show(client);
     await screen.findAllByTestId('loan-row');
-    fireEvent.change(screen.getByLabelText('Regime override'), { target: { value: 'STRESS_95' } });
-    await waitFor(() => expect(screen.getByTestId('regime')).toHaveTextContent('Regime: STRESS-95 (override)'));
-    expect(client.securednessCalls.at(-1)?.regimeOverride).toBe('STRESS_95');
+    fireEvent.change(screen.getByLabelText('Regime override'), { target: { value: 'STRESS' } });
+    await waitFor(() => expect(screen.getByTestId('regime')).toHaveTextContent('Regime: STRESS (override)'));
+    expect(client.securednessCalls.at(-1)?.regimeOverride).toBe('STRESS');
   });
 
   it('SC-PS-13: a rejected override leaves the previous selection', async () => {
@@ -116,7 +116,7 @@ describe('Screen A, Portfolio Securedness', () => {
     client.securedness = [portfolio(), bffError(400, 'INVALID_FILTER', 'Unknown regime_override'), portfolio()];
     show(client);
     await screen.findAllByTestId('loan-row');
-    fireEvent.change(screen.getByLabelText('Regime override'), { target: { value: 'STRESS_99' } });
+    fireEvent.change(screen.getByLabelText('Regime override'), { target: { value: 'SEVERE_STRESS' } });
     expect(await screen.findByText('Unknown regime_override')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Regime override')).toHaveValue('AUTO'));
   });

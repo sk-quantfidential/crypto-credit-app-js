@@ -23,8 +23,8 @@ export interface RiskDimension {
   readonly asOf: string | null;
 }
 
-export type RegimeOverride = 'AUTO' | 'NORMAL' | 'STRESS_95' | 'STRESS_99';
-export const REGIME_OVERRIDES: readonly RegimeOverride[] = ['AUTO', 'NORMAL', 'STRESS_95', 'STRESS_99'];
+export type RegimeOverride = 'AUTO' | 'NORMAL' | 'STRESS' | 'SEVERE_STRESS';
+export const REGIME_OVERRIDES: readonly RegimeOverride[] = ['AUTO', 'NORMAL', 'STRESS', 'SEVERE_STRESS'];
 
 export type CollateralAsset = 'BTC' | 'ETH' | 'SOL';
 export const COLLATERAL_ASSETS: readonly CollateralAsset[] = ['BTC', 'ETH', 'SOL'];

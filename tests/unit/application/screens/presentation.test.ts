@@ -84,7 +84,8 @@ describe('Screen A bands', () => {
   });
 
   it('labels the regime as the header shows it', () => {
-    expect(regimeLabel('stress_95')).toBe('STRESS-95');
+    expect(regimeLabel('stress')).toBe('STRESS');
+    expect(regimeLabel('severe_stress')).toBe('SEVERE STRESS');
     expect(regimeLabel('normal (degraded)')).toBe('NORMAL (DEGRADED)');
   });
 });

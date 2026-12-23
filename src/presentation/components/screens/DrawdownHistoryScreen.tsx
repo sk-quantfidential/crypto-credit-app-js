@@ -47,8 +47,8 @@ export const HISTORY_NOTE =
 
 const REGIME_FILL: Record<string, { colour: string; opacity: number }> = {
   normal: { colour: '#27ae60', opacity: 0.08 },
-  stress_95: { colour: '#f39c12', opacity: 0.1 },
-  stress_99: { colour: '#e74c3c', opacity: 0.12 },
+  stress: { colour: '#f39c12', opacity: 0.1 },
+  severe_stress: { colour: '#e74c3c', opacity: 0.12 },
 };
 
 const LEVEL_LINES = [
