@@ -23,7 +23,7 @@ export interface ScreenEntry {
 export const MVP_SCREENS: readonly ScreenEntry[] = [
   { screenId: 'Screen A', name: 'Portfolio Securedness', path: '/portfolio', viewRole: 'risk.portfolio.read', builtIn: 'screens-a-f' },
   { screenId: 'Screen F', name: 'Drawdown & LTV History', path: '/history', viewRole: 'risk.read', builtIn: 'screens-a-f' },
-  { screenId: 'Screen G', name: 'Margin & LTV Configuration', path: '/margin', viewRole: 'risk.read', builtIn: 'screen-g-workflow' },
+  { screenId: 'Screen G', name: 'LTV Limits & Exceptions', path: '/margin', viewRole: 'risk.read', builtIn: 'screen-g-workflow' },
 ];
 
 export const HOME_PATH = MVP_SCREENS[0].path;
