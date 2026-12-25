@@ -335,7 +335,7 @@ export function LtvLimitsScreen({ client, csrfToken, passkeys, navigate, now = (
 
       <Panel title="Limit table">
         {table === null ? (
-          <p className="text-text-secondary">Loading limits…</p>
+          <p className="text-text-secondary">Loading limits{'\u2026'}</p>
         ) : (
           <>
             <p className="text-sm mb-2">
@@ -549,9 +549,9 @@ export function LtvLimitsScreen({ client, csrfToken, passkeys, navigate, now = (
                     {loan.loanId}: {style.label}
                     {loan.fields
                       .filter((f) => f.aboveLimit)
-                      .map((f) => ` · ${levelName(f.fieldName)} ${formatLtv(f.loanValue)} > ${formatLtv(f.limitValue)}`)
+                      .map((f) => ` \u00b7 ${levelName(f.fieldName)} ${formatLtv(f.loanValue)} > ${formatLtv(f.limitValue)}`)
                       .join('')}
-                    {loan.nextReviewDate ? ` · next review ${loan.nextReviewDate}` : ''}
+                    {loan.nextReviewDate ? ` \u00b7 next review ${loan.nextReviewDate}` : ''}
                   </li>
                 );
               })}

@@ -13,7 +13,7 @@ import {
 } from '@/application/dtos/ltvLimits';
 import { Decimal, isDecimalString, type DecimalString } from '@/domain/value-objects/Decimal';
 
-export const NO_VALUE = '—';
+export const NO_VALUE = '\u2014';
 
 export const LIMITS_NOTE =
   'LTV limits are ceilings for new and reappraised facilities. Changing them never changes an existing loan: each ' +
@@ -58,8 +58,8 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
   NORMAL: 'Normal',
   STRESS: 'Stress',
   SEVERE_STRESS: 'Severe Stress',
-  LE_24H: 'MPoR ≤ 24h',
-  H24_TO_48H: 'MPoR 24–48h',
+  LE_24H: 'MPoR \u2264 24h',
+  H24_TO_48H: 'MPoR 24\u201348h',
   GT_48H: 'MPoR > 48h',
 };
 
@@ -233,7 +233,7 @@ export function changeColour(direction: string, action: string): string | undefi
 }
 
 export function describeChange(change: CellChange): string {
-  return `${levelName(change.fieldName)}: ${formatLtv(change.oldValue)} → ${formatLtv(change.newValue)}`;
+  return `${levelName(change.fieldName)}: ${formatLtv(change.oldValue)} \u2192 ${formatLtv(change.newValue)}`;
 }
 
 /** SC-MC-05: the proposer can never approve or reject their own proposal. */
