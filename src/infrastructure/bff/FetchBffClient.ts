@@ -6,6 +6,7 @@
 import {
   BffError,
   type IBffClient,
+  type ILtvLimitsClient,
   type SecurityContext,
   type ValuationFrame,
   type ValuationStream,
@@ -24,6 +25,25 @@ import type {
   DimensionStatus,
   SecurednessQuery,
 } from '@/application/dtos/screens';
+import {
+  LIMIT_FIELDS,
+  type ApprovalChallenge,
+  type ApproverEntry,
+  type AuditTrail,
+  type BookCheck,
+  type CellChange,
+  type DeployResult,
+  type LimitCell,
+  type LimitCellKey,
+  type LimitCellProposal,
+  type LimitExceptions,
+  type LimitField,
+  type LtvLimits,
+  type LtvLimitsQuery,
+  type PasskeyChallenge,
+  type PasskeyRegistrationOptions,
+  type ProposeResult,
+} from '@/application/dtos/ltvLimits';
 import { BFF_PREFIX, type SessionSummary } from '@/application/shell/session';
 import type { Environment } from '@/application/shell/screenRegister';
 
@@ -304,7 +324,153 @@ export function parseSecurityContext(raw: Json): SecurityContext {
   };
 }
 
-export class FetchBffClient implements IBffClient {
+function cellKey(r: Json): LimitCellKey {
+  return {
+    collateralAsset: str(r.collateral_asset),
+    creditRatingBand: str(r.credit_rating_band),
+    operationalGrade: str(r.operational_grade),
+    marketOutlook: str(r.market_outlook),
+    mporBand: str(r.mpor_band),
+  };
+}
+
+function cellKeyWire(k: LimitCellKey): Json {
+  return {
+    collateral_asset: k.collateralAsset,
+    credit_rating_band: k.creditRatingBand,
+    operational_grade: k.operationalGrade,
+    market_outlook: k.marketOutlook,
+    mpor_band: k.mporBand,
+  };
+}
+
+function limitCell(r: Json): LimitCell {
+  const ceilings = Object.fromEntries(LIMIT_FIELDS.map((f) => [f, strOrNull(r[f])])) as Record<LimitField, string | null>;
+  return { ...cellKey(r), lendingAllowed: r.lending_allowed === true, ceilings };
+}
+
+function cellChange(r: Json): CellChange {
+  return {
+    ...cellKey(r),
+    fieldName: str(r.field_name),
+    oldValue: strOrNull(r.old_value),
+    newValue: strOrNull(r.new_value),
+    direction: str(r.direction),
+  };
+}
+
+export function parseLtvLimits(raw: Json): LtvLimits {
+  const table = obj(raw.limit_table);
+  const ref = obj(raw.reference);
+  return {
+    limitTable: {
+      version: num(table.version),
+      status: str(table.status),
+      effectiveDate: strOrNull(table.effective_date),
+      ratingScale: str(table.rating_scale),
+      proposedBy: str(table.proposed_by),
+      approvedBy: strOrNull(table.approved_by),
+      approvalDate: strOrNull(table.approval_date),
+      rationale: str(table.rationale),
+      cells: list(table.cells).map(limitCell),
+    },
+    pendingProposals: list(raw.pending_proposals).map((p) => ({
+      proposalId: str(p.proposal_id),
+      baseVersion: num(p.base_version),
+      status: str(p.status),
+      proposedBy: str(p.proposed_by),
+      proposedAt: str(p.proposed_at),
+      summary: str(p.summary),
+      changes: list(p.changes).map(cellChange),
+    })),
+    reference: {
+      collateralAssets: strs(ref.collateral_assets),
+      creditRatingBands: strs(ref.credit_rating_bands),
+      operationalGrades: strs(ref.operational_grades),
+      marketOutlooks: strs(ref.market_outlooks),
+      mporBands: list(ref.mpor_bands).map((b) => ({ mporBand: str(b.mpor_band), maxHours: numOrNull(b.max_hours) })),
+    },
+  };
+}
+
+export function parseBookCheck(raw: Json): BookCheck {
+  return {
+    checkedAgainstVersion: num(raw.checked_against_version),
+    proposalId: strOrNull(raw.proposal_id),
+    checkedAt: str(raw.checked_at),
+    loansChecked: num(raw.loans_checked),
+    loansWithoutAppraisal: num(raw.loans_without_appraisal),
+    aboveLimitFlaggedCount: num(raw.above_limit_flagged_count),
+    aboveLimitWithExceptionCount: num(raw.above_limit_with_exception_count),
+    loans: list(raw.loans).map((l) => ({
+      loanId: str(l.loan_id),
+      appraisalId: strOrNull(l.appraisal_id),
+      cell: l.cell ? cellKey(obj(l.cell)) : null,
+      status: str(l.status),
+      fields: list(l.fields).map((f) => ({
+        fieldName: str(f.field_name),
+        loanValue: str(f.loan_value),
+        limitValue: strOrNull(f.limit_value),
+        aboveLimit: f.above_limit === true,
+      })),
+      nextReviewDate: strOrNull(l.next_review_date),
+      exceptionIds: strs(l.exception_ids),
+    })),
+  };
+}
+
+export function parseLimitExceptions(raw: Json): LimitExceptions {
+  return {
+    exceptions: list(raw.exceptions).map((e) => ({
+      exceptionId: str(e.exception_id),
+      loanId: str(e.loan_id),
+      appraisalId: str(e.appraisal_id),
+      cell: cellKey(obj(e.cell)),
+      limitVersion: num(e.limit_version),
+      fieldName: str(e.field_name),
+      loanValue: strOrNull(e.loan_value),
+      limitValue: strOrNull(e.limit_value),
+      committee: str(e.committee),
+      signedOffAt: str(e.signed_off_at),
+      rationale: str(e.rationale),
+      impact: str(e.impact),
+      timeLimit: strOrNull(e.time_limit),
+      reviewDate: str(e.review_date),
+      status: str(e.status),
+    })),
+    totalCount: num(raw.total_count),
+    nextPageToken: strOrNull(raw.next_page_token),
+  };
+}
+
+export function parseAuditTrail(raw: Json): AuditTrail {
+  return {
+    entries: list(raw.entries).map((e) => ({
+      entryId: str(e.entry_id),
+      timestamp: str(e.timestamp),
+      action: str(e.action),
+      proposalId: strOrNull(e.proposal_id),
+      version: numOrNull(e.version),
+      changes: list(e.changes).map(cellChange),
+      actor: str(e.actor),
+      rationale: strOrNull(e.rationale),
+    })),
+    totalCount: num(raw.total_count),
+    nextPageToken: strOrNull(raw.next_page_token),
+  };
+}
+
+function approverEntry(r: Json): ApproverEntry {
+  return {
+    entryId: str(r.entry_id),
+    userId: str(r.user_id),
+    operations: strs(r.operations),
+    status: str(r.status),
+    activatedBy: strOrNull(r.activated_by),
+  };
+}
+
+export class FetchBffClient implements IBffClient, ILtvLimitsClient {
   private readonly fetchFn: FetchLike;
   private readonly eventSourceFn: (url: string) => EventSource;
   private readonly onUnauthenticated: () => void;
@@ -407,5 +573,154 @@ export class FetchBffClient implements IBffClient {
       borrower_id: query.borrowerId,
     })}`;
     return parseDrawdownAnalysis(await this.call(path, { signal }));
+  }
+
+  // Screen G, step-up and approver passkeys ---------------------------------------------------------------------
+
+  private command(path: string, csrfToken: string, body: unknown): Promise<Json> {
+    return this.call(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async getLtvLimits(query: LtvLimitsQuery, signal?: AbortSignal): Promise<LtvLimits> {
+    const path = `/margin/ltv-limits${queryString({
+      version: query.version,
+      collateral_asset: query.collateralAsset,
+      credit_rating_band: query.creditRatingBand,
+      operational_grade: query.operationalGrade,
+      market_outlook: query.marketOutlook,
+      mpor_band: query.mporBand,
+    })}`;
+    return parseLtvLimits(await this.call(path, { signal }));
+  }
+
+  async proposeLimitChange(
+    csrfToken: string,
+    baseVersion: number,
+    cells: readonly LimitCellProposal[],
+    rationale: string,
+  ): Promise<ProposeResult> {
+    const body = {
+      base_version: baseVersion,
+      rationale,
+      cells: cells.map((c) => ({
+        ...cellKeyWire(c),
+        lending_allowed: c.lendingAllowed,
+        // Decimal strings, never numbers; a closed cell sends none.
+        ...Object.fromEntries(LIMIT_FIELDS.filter((f) => c.ceilings[f] !== null).map((f) => [f, c.ceilings[f]])),
+      })),
+    };
+    const raw = await this.command('/margin/limit-proposals', csrfToken, body);
+    return {
+      proposalId: str(raw.proposal_id),
+      status: str(raw.status),
+      proposedAt: str(raw.proposed_at),
+      validationWarnings: strs(raw.validation_warnings),
+    };
+  }
+
+  async getApprovalChallenge(csrfToken: string, proposalId: string): Promise<ApprovalChallenge> {
+    const raw = await this.command(
+      `/margin/limit-proposals/${encodeURIComponent(proposalId)}/approval-challenge`,
+      csrfToken,
+      {},
+    );
+    return {
+      proposalId: str(raw.proposal_id),
+      digest: str(raw.digest),
+      challengeId: str(raw.challenge_id),
+      expiresAt: strOrNull(raw.expires_at),
+      options: raw.options && typeof raw.options === 'object' ? (raw.options as Json) : null,
+    };
+  }
+
+  async approveLimitChange(csrfToken: string, proposalId: string, assertion: string): Promise<void> {
+    await this.command(`/margin/limit-proposals/${encodeURIComponent(proposalId)}/approve`, csrfToken, {
+      approval_assertion: assertion,
+    });
+  }
+
+  async rejectLimitChange(csrfToken: string, proposalId: string, rationale: string): Promise<void> {
+    await this.command(`/margin/limit-proposals/${encodeURIComponent(proposalId)}/reject`, csrfToken, {
+      rejection_rationale: rationale,
+    });
+  }
+
+  async deployLimitTable(csrfToken: string, proposalId: string, effectiveDate: string): Promise<DeployResult> {
+    const raw = await this.command(`/margin/limit-proposals/${encodeURIComponent(proposalId)}/deploy`, csrfToken, {
+      effective_date: effectiveDate,
+    });
+    return {
+      version: num(raw.version),
+      status: str(raw.status),
+      effectiveDate: str(raw.effective_date),
+      supersededVersion: numOrNull(raw.superseded_version),
+    };
+  }
+
+  async getBookCheck(proposalId: string | null, aboveLimitOnly: boolean, signal?: AbortSignal): Promise<BookCheck> {
+    const path = `/margin/book-check${queryString({
+      proposal_id: proposalId ?? undefined,
+      above_limit_only: aboveLimitOnly ? 'true' : undefined,
+    })}`;
+    return parseBookCheck(await this.call(path, { signal }));
+  }
+
+  async getLimitExceptions(statuses: readonly string[], signal?: AbortSignal): Promise<LimitExceptions> {
+    return parseLimitExceptions(await this.call(`/margin/limit-exceptions${queryString({ status: statuses })}`, { signal }));
+  }
+
+  async getLimitAuditTrail(signal?: AbortSignal): Promise<AuditTrail> {
+    return parseAuditTrail(await this.call('/margin/limit-audit-trail', { signal }));
+  }
+
+  async startStepUp(csrfToken: string, returnTo: string): Promise<string> {
+    const raw = await this.command('/auth/step-up', csrfToken, { return_to: returnTo });
+    return str(raw.authorization_url);
+  }
+
+  async getPasskeyRegistrationOptions(csrfToken: string): Promise<PasskeyRegistrationOptions> {
+    const raw = await this.command('/approvers/passkeys/options', csrfToken, {});
+    return { registrationId: str(raw.registration_id), options: obj(raw.options) };
+  }
+
+  async registerPasskey(
+    csrfToken: string,
+    registrationId: string,
+    credential: Record<string, unknown>,
+  ): Promise<ApproverEntry> {
+    return approverEntry(
+      await this.command('/approvers/passkeys', csrfToken, { registration_id: registrationId, credential }),
+    );
+  }
+
+  async getPasskeyActivationChallenge(
+    csrfToken: string,
+    entryId: string,
+    subjectUserId: string,
+  ): Promise<PasskeyChallenge> {
+    const raw = await this.command(
+      `/approvers/passkeys/${encodeURIComponent(entryId)}/activation-challenge`,
+      csrfToken,
+      { subject_user_id: subjectUserId },
+    );
+    return { challengeId: str(raw.challenge_id), options: obj(raw.options) };
+  }
+
+  async activatePasskey(
+    csrfToken: string,
+    entryId: string,
+    challengeId: string,
+    assertion: Record<string, unknown>,
+  ): Promise<ApproverEntry> {
+    return approverEntry(
+      await this.command(`/approvers/passkeys/${encodeURIComponent(entryId)}/activate`, csrfToken, {
+        challenge_id: challengeId,
+        assertion,
+      }),
+    );
   }
 }

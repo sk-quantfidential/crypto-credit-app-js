@@ -12,6 +12,7 @@ import type {
   SecurednessQuery,
 } from '@/application/dtos/screens';
 import { BffError, type IBffClient } from '@/application/ports/IBffClient';
+import { unusedLtvLimitsClient } from './fakeLtvLimitsClient';
 
 export function row(overrides: Partial<LoanSecurednessRow> = {}): LoanSecurednessRow {
   return {
@@ -163,6 +164,7 @@ export function fakeScreenClient(): FakeScreenClient {
     ltv: [LTV],
     drawdowns: [DRAWDOWNS],
     emit: (frame) => onFrame?.(frame),
+    ...unusedLtvLimitsClient(),
     getSession: async () => null,
     getSecurityContext: async () => {
       throw new Error('not used');
