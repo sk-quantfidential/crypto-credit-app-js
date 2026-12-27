@@ -136,12 +136,14 @@ describe('Screen F, Drawdown & LTV History', () => {
     const markers = await screen.findAllByTestId('margin-call-marker');
     expect(markers).toHaveLength(5);
     const open = markers.find((m) => m.dataset.outcome === 'OPEN')!;
-    expect(open.style.background).toBe('transparent');
+    expect(open).toHaveAttribute('data-hollow', 'true');
+    expect(open.style.backgroundColor).toBe('');
     expect(open).toHaveAttribute('aria-label', 'LOAN-005, trigger LTV 72.0%, cure time \u2014, Open');
     const cured = markers.find((m) => m.dataset.outcome === 'CURED')!;
-    expect(cured.style.background).toBe('rgb(39, 174, 96)');
+    expect(cured).toHaveAttribute('data-hollow', 'false');
+    expect(cured.style.backgroundColor).toBe('rgb(39, 174, 96)');
     const cleared = markers.find((m) => m.dataset.outcome === 'CLEARED_BY_EXCEPTION')!;
-    expect(cleared.style.background).toBe('rgb(149, 165, 166)');
+    expect(cleared.style.backgroundColor).toBe('rgb(149, 165, 166)');
   });
 
   it('SC-DH-06: rates from the counts, with open and cleared counts beside them', async () => {

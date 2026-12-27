@@ -62,11 +62,12 @@ function Timeline({ history }: { history: MarginCallHistory }) {
             title={tip}
             data-testid="margin-call-marker"
             data-outcome={c.outcome}
+            data-hollow={style.hollow ? 'true' : 'false'}
             className="absolute bottom-0 w-3 h-3 rounded-full -translate-x-1/2 border-2"
             style={{
               left: `${left}%`,
               borderColor: c.outcome === 'DEFAULT' ? '#e8ecf0' : style.colour,
-              background: style.hollow ? 'transparent' : style.colour,
+              backgroundColor: style.hollow ? undefined : style.colour,
             }}
           />
         );
