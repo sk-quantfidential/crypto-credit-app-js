@@ -13,6 +13,20 @@ import type {
   PortfolioSecuredness,
   SecurednessQuery,
 } from '@/application/dtos/screens';
+import type {
+  ApprovalChallenge,
+  ApproverEntry,
+  AuditTrail,
+  BookCheck,
+  DeployResult,
+  LimitCellProposal,
+  LimitExceptions,
+  LtvLimits,
+  LtvLimitsQuery,
+  PasskeyChallenge,
+  PasskeyRegistrationOptions,
+  ProposeResult,
+} from '@/application/dtos/ltvLimits';
 import type { SessionSummary } from '@/application/shell/session';
 import type { Environment } from '@/application/shell/screenRegister';
 
@@ -75,7 +89,7 @@ export interface ValuationStream {
   close(): void;
 }
 
-export interface IBffClient {
+export interface IBffClient extends ILtvLimitsClient {
   /** The current session, or null when there is none (401). */
   getSession(): Promise<SessionSummary | null>;
   getSecurityContext(screenId: string): Promise<SecurityContext>;
@@ -90,6 +104,39 @@ export interface IBffClient {
   getLtvTimeSeries(query: LtvQuery, signal?: AbortSignal): Promise<LtvTimeSeries>;
   /** Screen F: GET /history/drawdown (GetDrawdownAnalysis). */
   getDrawdownAnalysis(query: DrawdownQuery, signal?: AbortSignal): Promise<DrawdownAnalysis>;
+}
+
+/**
+ * Screen G (LTV Limits & Exceptions), step-up and approver passkeys: TSE app_mvp_bff_endpoints.md v0.2.5 sections 2
+ * and 5. Commands carry the session's CSRF token.
+ */
+export interface ILtvLimitsClient {
+  getLtvLimits(query: LtvLimitsQuery, signal?: AbortSignal): Promise<LtvLimits>;
+  proposeLimitChange(
+    csrfToken: string,
+    baseVersion: number,
+    cells: readonly LimitCellProposal[],
+    rationale: string,
+  ): Promise<ProposeResult>;
+  getApprovalChallenge(csrfToken: string, proposalId: string): Promise<ApprovalChallenge>;
+  /** `assertion` is the JSON text {"challenge_id", "credential"} (Screen G BFF spec v0.5.3). */
+  approveLimitChange(csrfToken: string, proposalId: string, assertion: string): Promise<void>;
+  rejectLimitChange(csrfToken: string, proposalId: string, rationale: string): Promise<void>;
+  deployLimitTable(csrfToken: string, proposalId: string, effectiveDate: string): Promise<DeployResult>;
+  getBookCheck(proposalId: string | null, aboveLimitOnly: boolean, signal?: AbortSignal): Promise<BookCheck>;
+  getLimitExceptions(statuses: readonly string[], signal?: AbortSignal): Promise<LimitExceptions>;
+  getLimitAuditTrail(signal?: AbortSignal): Promise<AuditTrail>;
+  /** OP-0805: the IdP URL for a fresh sign-in; the BFF brings the browser back to `returnTo`. */
+  startStepUp(csrfToken: string, returnTo: string): Promise<string>;
+  getPasskeyRegistrationOptions(csrfToken: string): Promise<PasskeyRegistrationOptions>;
+  registerPasskey(csrfToken: string, registrationId: string, credential: Record<string, unknown>): Promise<ApproverEntry>;
+  getPasskeyActivationChallenge(csrfToken: string, entryId: string, subjectUserId: string): Promise<PasskeyChallenge>;
+  activatePasskey(
+    csrfToken: string,
+    entryId: string,
+    challengeId: string,
+    assertion: Record<string, unknown>,
+  ): Promise<ApproverEntry>;
 }
 
 /** A BFF error body (common.v1.ErrorResponse, standard section 5). */
@@ -107,6 +154,10 @@ export class BffError extends Error {
 
   get unauthenticated(): boolean {
     return this.status === 401 || this.error === 'UNAUTHENTICATED';
+  }
+
+  get stepUpRequired(): boolean {
+    return this.error === 'STEP_UP_REQUIRED';
   }
 
   get forbidden(): boolean {

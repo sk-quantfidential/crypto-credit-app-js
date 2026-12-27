@@ -6,6 +6,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { IBffClient, SecurityContext } from '@/application/ports/IBffClient';
+import { unusedLtvLimitsClient } from '../screens/fakeLtvLimitsClient';
 import type { Environment } from '@/application/shell/screenRegister';
 import type { SessionSummary } from '@/application/shell/session';
 import { AppShell } from '@/presentation/components/shell/AppShell';
@@ -73,6 +74,7 @@ interface Fake {
 function fakeClient(session: SessionSummary | null, environment: Environment = 'DEVELOPMENT'): Fake {
   const fake: Fake = { calls: [], unauthenticated: () => undefined, client: undefined as unknown as IBffClient };
   fake.client = {
+    ...unusedLtvLimitsClient(),
     getSession: async () => {
       fake.calls.push('session');
       return session;
@@ -141,7 +143,7 @@ describe('app shell', () => {
     renderShell(fakeClient(sessionWith(['risk.read'])));
     const nav = await screen.findByRole('navigation', { name: 'Screens' });
     expect(nav).toHaveTextContent('Drawdown & LTV History');
-    expect(nav).toHaveTextContent('Margin & LTV Configuration');
+    expect(nav).toHaveTextContent('LTV Limits & Exceptions');
     expect(nav).not.toHaveTextContent('Portfolio Securedness');
   });
 
