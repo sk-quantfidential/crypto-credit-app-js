@@ -10,6 +10,14 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 30
+    # React refuses to start unless react and react-dom are the same version, so update them in one PR
+    groups:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
     commit-message:
       prefix: "chore(deps)"
     labels:
