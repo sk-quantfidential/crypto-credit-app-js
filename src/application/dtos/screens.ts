@@ -159,6 +159,90 @@ export interface LtvTimeSeries {
   readonly marginLevels: MarginLevelSet;
   readonly series: readonly LtvPoint[];
   readonly regimePeriods: readonly RegimePeriod[];
+  readonly marginEvents: readonly MarginEventMarker[];
+}
+
+/**
+ * Margin call outcomes (Screen F BFF spec v0.5.0). A call is cured only when received collateral brings LTV back to
+ * Initial; OPEN and PARTIALLY_CURED calls are still open.
+ */
+export type MarginCallOutcome =
+  | 'OPEN'
+  | 'PARTIALLY_CURED'
+  | 'CURED'
+  | 'LIQUIDATED'
+  | 'DEFAULT'
+  | 'CLEARED_BY_EXCEPTION';
+
+export interface MarginEventMarker {
+  readonly date: string;
+  readonly loanId: string;
+  readonly triggerLtv: number;
+  readonly outcome: MarginCallOutcome;
+}
+
+export interface MarginCallQuery {
+  readonly asset?: CollateralAsset;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly loanId?: string;
+  readonly outcomes?: readonly MarginCallOutcome[];
+}
+
+export interface MarginCallSummary {
+  readonly cureCount: number;
+  readonly partialCureCount: number;
+  readonly liquidationCount: number;
+  readonly defaultCount: number;
+  readonly openCount: number;
+  readonly clearedByExceptionCount: number;
+  readonly cureRate: number;
+  readonly partialCureRate: number;
+  readonly nonCureRate: number;
+  readonly medianCureTimeHours: number | null;
+  readonly policyCureDeadlineHours: number | null;
+}
+
+export interface MarginCallDetail {
+  readonly callId: string;
+  readonly loanId: string;
+  readonly asset: string;
+  readonly callDate: string;
+  readonly triggerLtv: number;
+  readonly cureLevelLtv: number;
+  readonly cureDeadline: string;
+  readonly requiredAmount: DecimalString;
+  readonly cureAmount: DecimalString | null;
+  readonly cureTimeHours: number | null;
+  readonly closedAt: string | null;
+  readonly outcome: MarginCallOutcome;
+  readonly regimeAtCall: string;
+}
+
+export interface CureTimeBin {
+  readonly lowerHours: number;
+  readonly upperHours: number;
+  readonly count: number;
+}
+
+export type BorrowerSegmentName = 'PROACTIVE' | 'RESPONSIVE' | 'DELAYED' | 'NON_RESPONSIVE' | 'INSUFFICIENT_DATA';
+
+export interface BorrowerSegment {
+  readonly segment: BorrowerSegmentName;
+  readonly borrowerCount: number;
+  readonly avgCureTimeHours: number | null;
+  readonly avgTopupAmount: DecimalString | null;
+  readonly description: string;
+}
+
+export interface MarginCallHistory {
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly totalCalls: number;
+  readonly summary: MarginCallSummary;
+  readonly calls: readonly MarginCallDetail[];
+  readonly cureTimeDistribution: readonly CureTimeBin[];
+  readonly borrowerSegments: readonly BorrowerSegment[];
 }
 
 export interface DrawdownQuery {

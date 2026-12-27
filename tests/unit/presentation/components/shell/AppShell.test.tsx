@@ -100,6 +100,9 @@ function fakeClient(session: SessionSummary | null, environment: Environment = '
     getDrawdownAnalysis: async () => {
       throw new Error('not used');
     },
+    getMarginCallHistory: async () => {
+      throw new Error('not used');
+    },
   };
   return fake;
 }

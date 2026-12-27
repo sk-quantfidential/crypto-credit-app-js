@@ -19,6 +19,10 @@ import type {
   DrawdownQuery,
   LtvQuery,
   LtvTimeSeries,
+  BorrowerSegmentName,
+  MarginCallHistory,
+  MarginCallOutcome,
+  MarginCallQuery,
   PortfolioSecuredness,
   RiskState,
   RiskReview,
@@ -227,6 +231,61 @@ export function parseLtvTimeSeries(raw: Json): LtvTimeSeries {
       startDate: str(p.start_date),
       endDate: strOrNull(p.end_date),
       regime: str(p.regime),
+    })),
+    marginEvents: list(raw.margin_events).map((e) => ({
+      date: str(e.date),
+      loanId: str(e.loan_id),
+      triggerLtv: num(e.trigger_ltv),
+      outcome: str(e.outcome) as MarginCallOutcome,
+    })),
+  };
+}
+
+export function parseMarginCallHistory(raw: Json): MarginCallHistory {
+  const s = obj(raw.summary);
+  return {
+    periodStart: str(raw.period_start),
+    periodEnd: str(raw.period_end),
+    totalCalls: num(raw.total_calls),
+    summary: {
+      cureCount: num(s.cure_count),
+      partialCureCount: num(s.partial_cure_count),
+      liquidationCount: num(s.liquidation_count),
+      defaultCount: num(s.default_count),
+      openCount: num(s.open_count),
+      clearedByExceptionCount: num(s.cleared_by_exception_count),
+      cureRate: num(s.cure_rate),
+      partialCureRate: num(s.partial_cure_rate),
+      nonCureRate: num(s.non_cure_rate),
+      medianCureTimeHours: numOrNull(s.median_cure_time_hours),
+      policyCureDeadlineHours: numOrNull(s.policy_cure_deadline_hours),
+    },
+    calls: list(raw.calls).map((c) => ({
+      callId: str(c.call_id),
+      loanId: str(c.loan_id),
+      asset: str(c.asset),
+      callDate: str(c.call_date),
+      triggerLtv: num(c.trigger_ltv),
+      cureLevelLtv: num(c.cure_level_ltv),
+      cureDeadline: str(c.cure_deadline),
+      requiredAmount: str(c.required_amount),
+      cureAmount: strOrNull(c.cure_amount),
+      cureTimeHours: numOrNull(c.cure_time_hours),
+      closedAt: strOrNull(c.closed_at),
+      outcome: str(c.outcome) as MarginCallOutcome,
+      regimeAtCall: str(c.regime_at_call),
+    })),
+    cureTimeDistribution: list(raw.cure_time_distribution).map((b) => ({
+      lowerHours: num(b.bin_lower_hours),
+      upperHours: num(b.bin_upper_hours),
+      count: num(b.count),
+    })),
+    borrowerSegments: list(raw.borrower_segments).map((g) => ({
+      segment: str(g.segment) as BorrowerSegmentName,
+      borrowerCount: num(g.borrower_count),
+      avgCureTimeHours: numOrNull(g.avg_cure_time_hours),
+      avgTopupAmount: strOrNull(g.avg_topup_amount),
+      description: str(g.description),
     })),
   };
 }
@@ -573,6 +632,17 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
       borrower_id: query.borrowerId,
     })}`;
     return parseDrawdownAnalysis(await this.call(path, { signal }));
+  }
+
+  async getMarginCallHistory(query: MarginCallQuery, signal?: AbortSignal): Promise<MarginCallHistory> {
+    const path = `/history/margin-calls${queryString({
+      asset: query.asset,
+      start_date: query.startDate,
+      end_date: query.endDate,
+      loan_id: query.loanId,
+      outcome_filter: query.outcomes,
+    })}`;
+    return parseMarginCallHistory(await this.call(path, { signal }));
   }
 
   // Screen G, step-up and approver passkeys ---------------------------------------------------------------------
