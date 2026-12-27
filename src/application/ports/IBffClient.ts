@@ -10,6 +10,8 @@ import type {
   DrawdownQuery,
   LtvQuery,
   LtvTimeSeries,
+  MarginCallHistory,
+  MarginCallQuery,
   PortfolioSecuredness,
   SecurednessQuery,
 } from '@/application/dtos/screens';
@@ -104,6 +106,8 @@ export interface IBffClient extends ILtvLimitsClient {
   getLtvTimeSeries(query: LtvQuery, signal?: AbortSignal): Promise<LtvTimeSeries>;
   /** Screen F: GET /history/drawdown (GetDrawdownAnalysis). */
   getDrawdownAnalysis(query: DrawdownQuery, signal?: AbortSignal): Promise<DrawdownAnalysis>;
+  /** Screen F: GET /history/margin-calls (GetMarginCallHistory). */
+  getMarginCallHistory(query: MarginCallQuery, signal?: AbortSignal): Promise<MarginCallHistory>;
 }
 
 /**

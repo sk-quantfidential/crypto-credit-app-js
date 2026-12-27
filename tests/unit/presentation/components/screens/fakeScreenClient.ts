@@ -8,6 +8,8 @@ import type {
   LoanSecurednessRow,
   LtvQuery,
   LtvTimeSeries,
+  MarginCallHistory,
+  MarginCallQuery,
   PortfolioSecuredness,
   SecurednessQuery,
 } from '@/application/dtos/screens';
@@ -115,6 +117,44 @@ export const LTV: LtvTimeSeries = {
     { date: '2025-12-15', ltv: 0.53, collateralValue: '181000000.00', loanBalance: '96000000.00' },
   ],
   regimePeriods: [{ startDate: '2025-12-14', endDate: null, regime: 'normal' }],
+  marginEvents: [],
+};
+
+/** SC-DH-05 to 08: two cures, a partly cured call, an open call and one cleared by exception. */
+export const MARGIN_CALLS: MarginCallHistory = {
+  periodStart: '2025-12-14',
+  periodEnd: '2026-12-13',
+  totalCalls: 5,
+  summary: {
+    cureCount: 2,
+    partialCureCount: 1,
+    liquidationCount: 0,
+    defaultCount: 0,
+    openCount: 1,
+    clearedByExceptionCount: 1,
+    cureRate: 0.4,
+    partialCureRate: 0.2,
+    nonCureRate: 0,
+    medianCureTimeHours: 6.5,
+    policyCureDeadlineHours: 24,
+  },
+  calls: [
+    { callId: 'MC-1', loanId: 'LOAN-001', asset: 'BTC', callDate: '2026-02-01T08:00:00+00:00', triggerLtv: 0.7, cureLevelLtv: 0.55, cureDeadline: '2026-02-02T08:00:00+00:00', requiredAmount: '6000000.00', cureAmount: '6000000.00', cureTimeHours: 5, closedAt: '2026-02-01T13:00:00+00:00', outcome: 'CURED', regimeAtCall: 'normal' },
+    { callId: 'MC-2', loanId: 'LOAN-001', asset: 'BTC', callDate: '2026-05-01T08:00:00+00:00', triggerLtv: 0.71, cureLevelLtv: 0.55, cureDeadline: '2026-05-02T08:00:00+00:00', requiredAmount: '6200000.00', cureAmount: '6200000.00', cureTimeHours: 8, closedAt: '2026-05-01T16:00:00+00:00', outcome: 'CURED', regimeAtCall: 'normal' },
+    { callId: 'MC-3', loanId: 'LOAN-006', asset: 'ETH', callDate: '2026-07-01T08:00:00+00:00', triggerLtv: 0.66, cureLevelLtv: 0.5, cureDeadline: '2026-07-02T08:00:00+00:00', requiredAmount: '2000000.00', cureAmount: null, cureTimeHours: null, closedAt: '2026-07-03T08:00:00+00:00', outcome: 'CLEARED_BY_EXCEPTION', regimeAtCall: 'stress' },
+    { callId: 'MC-4', loanId: 'LOAN-009', asset: 'ETH', callDate: '2026-12-10T08:00:00+00:00', triggerLtv: 0.66, cureLevelLtv: 0.5, cureDeadline: '2026-12-11T08:00:00+00:00', requiredAmount: '3000000.00', cureAmount: '1200000.00', cureTimeHours: null, closedAt: null, outcome: 'PARTIALLY_CURED', regimeAtCall: 'normal' },
+    { callId: 'MC-5', loanId: 'LOAN-005', asset: 'BTC', callDate: '2026-12-11T08:00:00+00:00', triggerLtv: 0.72, cureLevelLtv: 0.55, cureDeadline: '2026-12-12T08:00:00+00:00', requiredAmount: '4000000.00', cureAmount: null, cureTimeHours: null, closedAt: null, outcome: 'OPEN', regimeAtCall: 'normal' },
+  ],
+  cureTimeDistribution: [
+    { lowerHours: 0, upperHours: 2, count: 0 },
+    { lowerHours: 2, upperHours: 4, count: 0 },
+    { lowerHours: 4, upperHours: 6, count: 1 },
+    { lowerHours: 6, upperHours: 8, count: 0 },
+    { lowerHours: 8, upperHours: 10, count: 1 },
+  ],
+  borrowerSegments: [
+    { segment: 'INSUFFICIENT_DATA', borrowerCount: 4, avgCureTimeHours: 6.5, avgTopupAmount: '4466666.67', description: 'Fewer than 3 margin calls' },
+  ],
 };
 
 export const DRAWDOWNS: DrawdownAnalysis = {
@@ -138,10 +178,12 @@ export interface FakeScreenClient extends IBffClient {
   securednessCalls: SecurednessQuery[];
   ltvCalls: LtvQuery[];
   drawdownCalls: DrawdownQuery[];
+  marginCallCalls: MarginCallQuery[];
   signals: AbortSignal[];
   securedness: Answer<PortfolioSecuredness>[];
   ltv: Answer<LtvTimeSeries>[];
   drawdowns: Answer<DrawdownAnalysis>[];
+  marginCalls: Answer<MarginCallHistory>[];
   emit(frame: CollateralValuation): void;
 }
 
@@ -159,10 +201,12 @@ export function fakeScreenClient(): FakeScreenClient {
     securednessCalls: [],
     ltvCalls: [],
     drawdownCalls: [],
+    marginCallCalls: [],
     signals: [],
     securedness: [portfolio()],
     ltv: [LTV],
     drawdowns: [DRAWDOWNS],
+    marginCalls: [MARGIN_CALLS],
     emit: (frame) => onFrame?.(frame),
     ...unusedLtvLimitsClient(),
     getSession: async () => null,
@@ -187,6 +231,10 @@ export function fakeScreenClient(): FakeScreenClient {
     getDrawdownAnalysis: (query, signal) => {
       fake.drawdownCalls.push(query);
       return answer(fake.drawdowns, DRAWDOWNS, signal);
+    },
+    getMarginCallHistory: (query, signal) => {
+      fake.marginCallCalls.push(query);
+      return answer(fake.marginCalls, MARGIN_CALLS, signal);
     },
   };
   return fake;

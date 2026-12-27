@@ -203,6 +203,45 @@ describe('FetchBffClient', () => {
     expect(drawdowns.frequency).toEqual([{ lowerPct: 0.25, upperPct: 0.3, count: 1 }]);
   });
 
+  it('reads margin call history and the LTV series markers (Screen F BFF spec v0.5.0)', async () => {
+    const body = {
+      period_start: '2026-01-01',
+      period_end: '2026-03-01',
+      total_calls: 1,
+      summary: {
+        cure_count: 0, partial_cure_count: 1, liquidation_count: 0, default_count: 0, open_count: 0,
+        cleared_by_exception_count: 0, cure_rate: 0, partial_cure_rate: 1, non_cure_rate: 0,
+        median_cure_time_hours: null, policy_cure_deadline_hours: 24,
+      },
+      calls: [
+        {
+          call_id: 'MC-6', loan_id: 'LOAN-009', asset: 'ETH', call_date: '2026-01-24T08:00:00Z', trigger_ltv: 0.7,
+          cure_level_ltv: 0.5, cure_deadline: '2026-01-25T08:00:00Z', required_amount: '6000000.00',
+          cure_amount: '2400000.00', cure_time_hours: null, closed_at: null, outcome: 'PARTIALLY_CURED',
+          regime_at_call: 'normal',
+        },
+      ],
+      cure_time_distribution: [],
+      borrower_segments: [
+        { segment: 'INSUFFICIENT_DATA', borrower_count: 1, avg_cure_time_hours: null, avg_topup_amount: '2400000.00', description: 'Fewer than 3 margin calls' },
+      ],
+    };
+    const fetch = jest.fn(async (_url: string, _init?: RequestInit) => respond(200, body));
+    const history = await new FetchBffClient({ fetch }).getMarginCallHistory({
+      startDate: '2026-01-01',
+      endDate: '2026-03-01',
+      loanId: 'LOAN-009',
+      outcomes: ['OPEN', 'PARTIALLY_CURED'],
+    });
+    expect(fetch.mock.calls[0][0]).toBe(
+      '/api/v1/history/margin-calls?start_date=2026-01-01&end_date=2026-03-01&loan_id=LOAN-009&outcome_filter=OPEN&outcome_filter=PARTIALLY_CURED',
+    );
+    expect(history.calls[0]).toMatchObject({ cureAmount: '2400000.00', closedAt: null, outcome: 'PARTIALLY_CURED' });
+    expect(history.summary.medianCureTimeHours).toBeNull();
+    expect(history.summary.policyCureDeadlineHours).toBe(24);
+    expect(history.borrowerSegments[0].avgTopupAmount).toBe('2400000.00');
+  });
+
   it('passes the abort signal through', async () => {
     const fetch = jest.fn(async (_url: string, _init?: RequestInit) => respond(200, { entries: [] }));
     const controller = new AbortController();

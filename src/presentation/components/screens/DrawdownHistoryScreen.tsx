@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * Screen F, Drawdown & LTV History (TSE app_drawdown_ltv_history_screen_spec.md v0.4.0; BFF spec v0.4.0;
- * MVP rules app_mvp_bff_endpoints.md v0.2.0 sections 4 and 7.3).
+ * Screen F, Drawdown & LTV History (TSE app_drawdown_ltv_history_screen_spec.md v0.4.1; BFF spec v0.5.0;
+ * MVP rules app_mvp_bff_endpoints.md v0.2.7 sections 4, 7.3 and 7.4).
  *
- * Read-only and historic: no auto-poll. Panel 1 (LTV time series) and Panel 2 (drawdown analysis) are served; margin
- * call history waits for the Margin Monitor (screen-g-workflow) and model validation is outside the MVP slice.
+ * Read-only and historic: no auto-poll. Panels 1 to 4 (LTV time series with margin call markers, drawdown analysis,
+ * margin call history, top-up behaviour) are served; model validation is outside the MVP slice.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -40,6 +40,8 @@ import {
   regimeLabel,
   validateRange,
 } from '@/application/screens/presentation';
+import { OUTCOME_STYLE } from '@/application/screens/marginCalls';
+import { MarginCallPanels } from './MarginCallPanels';
 
 export const HISTORY_NOTE =
   'Historical analysis is based on end-of-day snapshots. Intraday events are captured in the margin call timeline but ' +
@@ -282,6 +284,14 @@ export function DrawdownHistoryScreen({ client, now = () => new Date() }: Drawdo
                       label={{ value: level.label, position: 'right', fill: level.colour, fontSize: 11 }}
                     />
                   ))}
+                  {ltv.marginEvents.map((e) => (
+                    <ReferenceLine
+                      key={`${e.loanId}-${e.date}-${e.outcome}`}
+                      x={e.date}
+                      stroke={e.outcome === 'DEFAULT' ? '#e8ecf0' : OUTCOME_STYLE[e.outcome].colour}
+                      strokeDasharray={OUTCOME_STYLE[e.outcome].hollow ? '2 3' : undefined}
+                    />
+                  ))}
                   <Line type="monotone" dataKey="ltv" stroke="#e8ecf0" strokeWidth={2} dot={false} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
@@ -292,6 +302,11 @@ export function DrawdownHistoryScreen({ client, now = () => new Date() }: Drawdo
                   {level.label}: {formatPct(ltv.marginLevels[level.key])}
                 </li>
               ))}
+              {ltv.marginEvents.length > 0 && (
+                <li className="text-text-secondary" data-testid="margin-event-count">
+                  {ltv.marginEvents.length} margin call {ltv.marginEvents.length === 1 ? 'marker' : 'markers'}
+                </li>
+              )}
               {filters.regimeOverlay && ltv.regimePeriods.length === 0 && <li className="text-text-muted">Regime history unavailable</li>}
               {filters.regimeOverlay &&
                 ltv.regimePeriods.map((p) => (
@@ -381,14 +396,15 @@ export function DrawdownHistoryScreen({ client, now = () => new Date() }: Drawdo
         </Panel>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <Panel title="Margin call history" muted>
-          <p>Margin call history unavailable. It arrives with the Margin Monitor.</p>
-        </Panel>
-        <Panel title="Model validation" muted>
-          <p>Model validation data unavailable. It is outside the MVP.</p>
-        </Panel>
-      </div>
+      <MarginCallPanels
+        client={client}
+        scope={{ startDate: filters.startDate, endDate: filters.endDate, asset: filters.asset, loanId: filters.loanId }}
+        reload={reload}
+      />
+
+      <Panel title="Model validation" muted>
+        <p>Model validation data unavailable. It is outside the MVP.</p>
+      </Panel>
 
       <footer className="text-xs text-text-muted border-t border-border pt-3">{HISTORY_NOTE}</footer>
     </div>
