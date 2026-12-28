@@ -5,8 +5,8 @@
 ![Version](https://img.shields.io/badge/version-1.0.0-brightgreen)
 ![Status](https://img.shields.io/badge/status-proof%20of%20concept-orange)
 ![Next.js](https://img.shields.io/badge/Next.js-16.5-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.1-38bdf8)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.3-38bdf8)
 
 ---
 

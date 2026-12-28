@@ -18,6 +18,16 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+      # tailwindcss and its PostCSS plugin are released together; alone, tailwindcss leaves the old compiler in place
+      tailwind:
+        patterns:
+          - "tailwindcss"
+          - "@tailwindcss/*"
+    # TypeScript 7 has no JavaScript compiler API, which ts-jest (<7) and typescript-eslint (<6.1.0) need.
+    # Remove this when both accept a newer version.
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
     commit-message:
       prefix: "chore(deps)"
     labels:
