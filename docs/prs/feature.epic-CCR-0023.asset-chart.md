@@ -14,7 +14,7 @@ calculated because no provider had one.
 
 **Epic**: epic-CCR-0023, real market data, build step 3
 **Specs**: trading-system-ecosystem-specs `app_asset_prices_screen_spec.md` v0.2.0, `app_asset_prices_bff_spec.md` v0.2.0,
-`market_data_delivery_paths.md` v0.5.3
+`market_data_delivery_paths.md` v0.5.2
 
 ## Type of Change
 
