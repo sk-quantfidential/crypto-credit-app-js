@@ -56,4 +56,4 @@ Revert the squash commit. Saved lists stay on the server and do no harm.
 
 - Merge after the specs and the crypto-credit-api-py change of the same name.
 - The prototype showed a fall under 10% in orange. It is left out, because 10% is not a policy value.
-- The figures keep the app's current font until Kingo decides on the clearer one.
+- The clearer digits are a separate change for the whole app (`feature.epic-CCR-0023.clear-digits`).
