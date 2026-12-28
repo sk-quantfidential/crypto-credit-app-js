@@ -67,10 +67,10 @@ function Volume({ bar, symbol }: { bar: Bar; symbol: string }) {
   );
 }
 
-function Details({ bar, asset, interval }: { bar: Bar | undefined; asset: CatalogueAsset; interval: ChartView['interval'] }) {
+function Details({ bar, asset, interval, newest }: { newest: number; bar: Bar | undefined; asset: CatalogueAsset; interval: ChartView['interval'] }) {
   if (bar === undefined) return <div className="min-h-11" data-testid="bar-details" />;
   const source = barSource(bar);
-  const notes = barNotes(bar);
+  const notes = barNotes(bar, newest);
   return (
     <div className="min-h-11" data-testid="bar-details">
       <div className="flex flex-wrap gap-x-4">
@@ -129,6 +129,7 @@ function Legend({ bars, hidden }: { bars: readonly Bar[]; hidden: readonly Chart
 }
 
 function BarTable({ bars, asset, interval, name }: { bars: readonly Bar[]; asset: CatalogueAsset; interval: ChartView['interval']; name: string }) {
+  const newest = bars.at(-1)?.time ?? 0;
   return (
     <div className="max-h-[560px] overflow-auto" tabIndex={0} role="region" aria-label="Price table">
       <table className="w-full">
@@ -153,10 +154,10 @@ function BarTable({ bars, asset, interval, name }: { bars: readonly Bar[]; asset
                   {formatAssetPrice(value, asset.priceDecimals)}
                 </td>
               ))}
-              <td className="pr-4 text-right">{bar.calculated ? formatShort(null) : <span title={formatFull(bar.volume)}>{formatShort(bar.volume)}</span>}</td>
+              <td className="pr-4 text-right">{bar.calculated ? formatFull(null) : formatFull(bar.volume)}</td>
               <td className="pr-4">{barSource(bar)}</td>
               <td className="pr-4">{bar.version > 0 ? bar.version : ''}</td>
-              <td>{barNotes(bar).join(', ')}</td>
+              <td>{barNotes(bar, newest).join(', ')}</td>
             </tr>
           ))}
         </tbody>
@@ -255,11 +256,19 @@ export function PriceSeriesPanel({ client, asset, view, onView, nowMs, live, rec
     (step: number) => {
       const { bars: all, view: now } = latest.current;
       if (all.length === 0) return;
-      const at = all.findIndex((b) => b.time === cursor);
-      const from = at === -1 ? all.length - 1 : at;
+      const from = cursor === null ? all.length - 1 : Math.max(0, all.findLastIndex((b) => b.time <= cursor));
       const to = from + step;
-      if (to < 0 || to >= all.length) move(now, step);
-      setCursor(all[to]?.time ?? all[from].time + step * INTERVAL_MS[now.interval]);
+      if (to >= 0 && to < all.length) {
+        setCursor(all[to].time);
+        return;
+      }
+      // Past the edge the chart moves along, unless it is already at the first bar there is, or at now.
+      if (moveView(now, step, latest.current.latestEnd - 1, latest.current.first) === now) {
+        setCursor(all[to < 0 ? 0 : all.length - 1].time);
+        return;
+      }
+      move(now, step);
+      setCursor(all[from].time + step * INTERVAL_MS[now.interval]);
     },
     [cursor, move],
   );
@@ -267,11 +276,15 @@ export function PriceSeriesPanel({ client, asset, view, onView, nowMs, live, rec
   const interval = shown?.request.interval ?? view.interval;
   const source = shown?.request.source ?? view.source;
   const name = seriesName(source);
-  const chosen = bars.find((b) => b.time === cursor) ?? bars.at(-1);
+  const newest = bars.at(-1)?.time ?? 0;
+  // A bar that is still being read shows nothing, never another bar's values.
+  const chosen = cursor === null ? bars.at(-1) : bars.find((b) => b.time === cursor);
   const follows = shown !== null && shown.window.to >= barEnd(nowMs, interval);
   const cursorText =
     chosen === undefined
-      ? 'No bars'
+      ? cursor === null
+        ? 'No bars'
+        : 'No bar here yet'
       : [
           barTitle(chosen, interval),
           ...(chosen.close === null
@@ -282,7 +295,7 @@ export function PriceSeriesPanel({ client, asset, view, onView, nowMs, live, rec
                 `low ${formatAssetPrice(chosen.low, asset.priceDecimals)}`,
                 `close ${formatAssetPrice(chosen.close, asset.priceDecimals)}`,
               ]),
-          ...barNotes(chosen),
+          ...barNotes(chosen, newest),
         ].join(', ');
   const at = windowOf(view, latestEnd - 1, first);
   const beginsLater = shown !== null && first !== null && first > shown.window.from;
@@ -413,7 +426,7 @@ export function PriceSeriesPanel({ client, asset, view, onView, nowMs, live, rec
             <BarTable bars={bars} asset={asset} interval={interval} name={name} />
           ) : (
             <>
-              <Details bar={chosen} asset={asset} interval={interval} />
+              <Details bar={chosen} asset={asset} interval={interval} newest={newest} />
               <CandleChart
                 name={asset.name}
                 symbol={asset.symbol}

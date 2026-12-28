@@ -165,6 +165,8 @@ export interface UpdateHandlers {
   onValuation?(frame: CollateralValuation): void;
   onPrice?(frame: PriceFrame): void;
   onBar?(change: BarChange): void;
+  /** Sent regularly, so that silence means the stream is dead. */
+  onHeartbeat?(): void;
   /** Connected, at first or again. */
   onOpen?(): void;
   /** Not connected. `retrying` is false when the browser has given up and the caller must open a new stream. */

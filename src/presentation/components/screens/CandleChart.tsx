@@ -6,7 +6,7 @@
  * repaired. Numbers here only place marks; every figure shown as text comes from the BFF's decimal strings.
  */
 
-import React, { useId, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import type { BarInterval } from '@/application/dtos/marketPrices';
 import { INTERVAL_MS, calculatedRuns, type Bar, type ChartLayer, type Window } from '@/application/screens/assetChart';
 import { place, timeTicks, valueAt, valueTicks, type Scale } from '@/application/screens/timeChart';
@@ -84,6 +84,8 @@ function CandleChartDrawing({
   const [box, width] = useWidth<HTMLDivElement>(1100);
   const hatch = useId();
   const drag = useRef<{ x: number; barWidth: number; moved: boolean } | null>(null);
+  // A chart that goes away during a drag ends it.
+  useEffect(() => onDragEnd, [onDragEnd]);
   const narrow = width < 600;
   const right = Math.max(100, width - (narrow ? 72 : 96));
   const step = INTERVAL_MS[interval];
@@ -145,7 +147,8 @@ function CandleChartDrawing({
       else drawn.fellVolume += rect;
     }
   }
-  const forming = candles.find((b) => !b.closed);
+  // Two for a moment after a period ends: the older one waits for its closed bar.
+  const unfinished = candles.filter((b) => !b.closed);
 
   const marks: React.ReactNode[] = [];
   let lastLetter = -Infinity;
@@ -304,8 +307,8 @@ function CandleChartDrawing({
             </text>
           </g>
         ) : null}
-        {forming !== undefined ? (
-          <g data-testid="bar-in-progress">
+        {unfinished.map((forming, i) => (
+          <g key={forming.time} data-testid="bar-in-progress" data-start={forming.time}>
             <line
               x1={middle(forming)}
               x2={middle(forming)}
@@ -322,6 +325,7 @@ function CandleChartDrawing({
               stroke={PROGRESS}
               strokeWidth={1.5}
             />
+            {i < unfinished.length - 1 ? null : (
             <text
               x={right - 4}
               y={Math.max(top + 10, place(y, toPixelsOnly(forming.high)) - 10)}
@@ -333,8 +337,9 @@ function CandleChartDrawing({
             >
               In progress
             </text>
+            )}
           </g>
-        ) : null}
+        ))}
         {chosen !== undefined ? (
           <line
             data-testid="cursor"

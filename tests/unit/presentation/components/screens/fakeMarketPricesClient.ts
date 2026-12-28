@@ -70,8 +70,8 @@ export function priceBar(start: string, interval: keyof typeof STEP = '1d', chan
 export interface FakeMarketPrices extends IMarketPricesClient {
   /** What the BFF holds. The rows it answers with follow from it, as the real one's do. */
   book: { rows: Record<string, MarketPriceRow>; collateral: string[]; saved: PanelList | null; revision: number; answer: Partial<MarketPrices> };
-  /** The oracle's history: a bar for every period up to AT, changed by `bars` per start time. */
-  history: { bars: Record<string, Partial<PriceBar>>; answer: Partial<PriceSeries> };
+  /** The oracle's history: a bar for every period up to `now`, changed by `bars` per start time. */
+  history: { now: string; bars: Record<string, Partial<PriceBar>>; answer: Partial<PriceSeries> };
   seriesReads: PriceSeriesQuery[];
   emitBar(change: Partial<BarChange>): void;
   fail: { series?: Error; prices?: Error; list?: Error; save?: Error; catalogue?: Error };
@@ -100,7 +100,7 @@ export function fakeMarketPrices(): FakeMarketPrices {
   const saves: FakeMarketPrices['saves'] = [];
   const streams: FakeMarketPrices['streams'] = [];
   const seriesReads: PriceSeriesQuery[] = [];
-  const history: FakeMarketPrices['history'] = { bars: {}, answer: {} };
+  const history: FakeMarketPrices['history'] = { now: AT, bars: {}, answer: {} };
   const last = () => streams.filter((s) => !s.closed).at(-1);
   const fake = {
     book,
@@ -139,14 +139,16 @@ export function fakeMarketPrices(): FakeMarketPrices {
       seriesReads.push(query);
       const error = fail.series;
       const step = STEP[query.interval];
-      const forming = Math.floor(Date.parse(AT) / step) * step;
+      const forming = Math.floor(Date.parse(history.now) / step) * step;
       const bars: PriceBar[] = [];
       for (let t = Math.ceil(Date.parse(query.from) / step) * step; t < Date.parse(query.to) && t <= forming; t += step) {
         if (t === forming && !query.includeForming) break;
         const open = t === forming ? { closed: false, version: 0 } : {};
         bars.push(priceBar(wire(t), query.interval, { ...open, ...history.bars[wire(t)] }));
       }
-      const answer = { bars, latestEventTime: wire(forming), stale: false, historyStatus: 'READY' as const, firstAvailable: '2016-05-18T00:00:00Z', ...history.answer };
+      // As the oracle does: a range without a closed market bar cannot say how old the series is, and counts as stale.
+      const last = bars.findLast((b) => b.closed && !b.calculated && b.close !== null);
+      const answer = { bars, latestEventTime: last?.periodEnd ?? null, stale: last === undefined, historyStatus: 'READY' as const, firstAvailable: '2016-05-18T00:00:00Z', ...history.answer };
       await hold.series?.();
       if (error) throw error;
       return answer;

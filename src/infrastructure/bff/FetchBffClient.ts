@@ -674,6 +674,7 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
     listen('valuation', (data) => handlers.onValuation?.(parseValuation(data)));
     listen('price', (data) => handlers.onPrice?.(parsePriceFrame(data)));
     listen('bar', (data) => handlers.onBar?.(parseBarChange(data)));
+    source.addEventListener('heartbeat', () => handlers.onHeartbeat?.());
     source.onopen = () => handlers.onOpen?.();
     // The browser reconnects by itself after a dropped connection, but not after an error answer.
     source.onerror = () => handlers.onLost?.(source.readyState !== EVENT_SOURCE_CLOSED);

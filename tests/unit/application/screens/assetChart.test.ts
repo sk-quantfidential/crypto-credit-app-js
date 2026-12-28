@@ -72,7 +72,7 @@ describe('intervals and ranges', () => {
 
   it('checks custom dates against the longest range', () => {
     expect(withDates(usual, '2025-12-14', '2026-12-13', NOW)).toMatchObject({ range: 'custom', from: t('2025-12-14'), to: t('2026-12-14') });
-    expect(withDates(usual, '2025-12-13', '2026-12-13', NOW)).toBe('At 1d, a chart holds at most 1 year.');
+    expect(withDates(usual, '2025-12-12', '2026-12-13', NOW)).toBe('At 1d, a chart holds at most 1 year.');
     expect(withDates(withInterval(usual, '1h'), '2026-10-01', '2026-12-01', NOW)).toBe('At 1h, a chart holds at most 1 month.');
     expect(withDates(usual, '2026-12-02', '2026-12-01', NOW)).toBe('The first date must not be after the last.');
     expect(withDates(usual, '2027-12-02', '2027-12-03', NOW)).toBe('The first date is in the future.');
@@ -97,6 +97,11 @@ describe('moving in time', () => {
   it('moves a custom range without changing its length', () => {
     const custom = withDates(usual, '2026-06-01', '2026-06-30', NOW);
     if (typeof custom === 'string') throw new Error(custom);
+    // A range that fits still does in shorter months, so the address of every view on the chart opens it again.
+    const october = withDates(withInterval(usual, '1h'), '2026-10-01', '2026-10-31', NOW);
+    if (typeof october === 'string') throw new Error(october);
+    const moved = moveView(october, -161, NOW, null);
+    expect(viewFromQuery(viewToQuery(moved, ETH), ETH)).toEqual(moved);
     expect(moveView(custom, -10, NOW, null)).toMatchObject({ from: t('2026-05-22'), to: t('2026-06-21') });
   });
 });
@@ -134,6 +139,16 @@ describe('the bars that have been read', () => {
     expect(merged.bars.map((b) => b.version).slice(25, 29)).toEqual([1, 1, 2, 2]);
   });
 
+  it('SC-AP-05: a bar in progress stays, as waiting, until its closed bar is there', () => {
+    const before = days('2026-12-13', '2026-12-15');
+    const open = { ...before, bars: [before.bars[0], { ...before.bars[1], closed: false }] };
+    const next = days('2026-12-15', '2026-12-16', { closed: false });
+    const turned = mergeBlock(open, { from: before.from, to: next.to, bars: [before.bars[0], ...next.bars] });
+    expect(turned.bars.map((b) => barNotes(b, t('2026-12-15')))).toEqual([[], ['Waiting for the closed bar'], ['In progress']]);
+    const closed = mergeBlock(turned, days('2026-12-14', '2026-12-15'));
+    expect(closed.bars.map((b) => b.closed)).toEqual([true, true, false]);
+  });
+
   it('never joins stretches with unread time between them', () => {
     const later = days('2026-12-10', '2026-12-12');
     expect(mergeBlock(block, later)).toBe(later);
@@ -158,7 +173,7 @@ describe('the bars that have been read', () => {
   it('SC-AP-07: neighbouring calculated bars are one stretch, and their note says why', () => {
     const { bars } = mergeBlock(mergeBlock(block, days('2026-11-05', '2026-11-08', { calculated: true, source: null })), days('2026-11-20', '2026-11-21', { calculated: true }));
     expect(calculatedRuns(bars, 86_400_000).map((r) => r.length)).toEqual([3, 1]);
-    expect(barNotes(bars[4])).toEqual(['Calculated: no provider data']);
-    expect(barNotes({ ...bars[0], corrected: true, incomplete: true, closed: false })).toEqual(['In progress', 'Corrected', 'Incomplete']);
+    expect(barNotes(bars[4], 0)).toEqual(['Calculated: no provider data']);
+    expect(barNotes({ ...bars[0], corrected: true, incomplete: true, closed: false }, bars[0].time)).toEqual(['In progress', 'Corrected', 'Incomplete']);
   });
 });

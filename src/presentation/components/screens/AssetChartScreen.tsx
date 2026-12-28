@@ -50,7 +50,8 @@ function headlineOf(prices: MarketPrices | null, symbol: string, frame: PriceFra
   const row = prices.assets.find((r) => r.symbol === symbol && r.available);
   // No price in the last read and no stream: an earlier stream's price would be a remembered one (SC-AP-12).
   if (row !== undefined) return row.price === null && !connected ? row : withLivePrice(row, frame);
-  if (frame === undefined) return null;
+  // Without a row nothing but the stream vouches for this price, so it goes when the stream does.
+  if (frame === undefined || !connected) return null;
   return { price: frame.price, priceEventTime: frame.eventTime, stale: frame.stale, divergent: frame.divergent, source: frame.source, change24hPct: null };
 }
 

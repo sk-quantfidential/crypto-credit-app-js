@@ -4,7 +4,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { AssetChartScreen, type AssetChartScreenProps } from '@/presentation/components/screens/AssetChartScreen';
-import { priceRow } from './fakeMarketPricesClient';
+import { priceBar, priceRow } from './fakeMarketPricesClient';
 import { bffError, fakeScreenClient, portfolio, row } from './fakeScreenClient';
 
 let nowMs = Date.parse('2026-12-14T09:00:01Z');
@@ -54,14 +54,17 @@ describe('Asset chart', () => {
     await chart();
     act(() => client.streams[0].handlers.onOpen?.());
     expect(await screen.findByTestId('live-price')).toHaveTextContent('Live, Coinbase');
-    const before = screen.getByTestId('candles-rose').getAttribute('d')?.split('z').length;
+    const before = candles();
+    client.history.bars['2026-12-13T00:00:00Z'] = { close: '90.00' };
     act(() => client.emitPrice({ asset: 'ETH', price: '101.50', source: 'deribit', eventTime: '2026-12-14T09:00:01Z' }));
     expect(screen.getByTestId('headline')).toHaveTextContent('101.50');
     expect(screen.getByTestId('headline')).toHaveTextContent('+2.75% in 24 h');
     expect(screen.getByTestId('headline')).toHaveTextContent('Deribit index, USD');
     expect(screen.getByTestId('live-price')).toHaveTextContent('Live, Deribit index');
     expect(screen.getByTestId('live-price')).toHaveTextContent('101.50');
-    expect(screen.getByTestId('candles-rose').getAttribute('d')?.split('z').length).toBe(before);
+    // A price reads no bar: the closed ones are those that were read.
+    expect(candles()).toBe(before);
+    expect(client.seriesReads).toHaveLength(1);
     expect(client.streams).toHaveLength(1);
     expect(client.streams[0].request).toEqual({ valuations: false, priceAssets: ['ETH'], bars: true });
   });
@@ -78,6 +81,31 @@ describe('Asset chart', () => {
     // Only what changed is read again.
     expect(client.seriesReads.at(-1)).toMatchObject({ from: '2026-12-14T00:00:00Z', to: '2026-12-15T00:00:00Z' });
     expect(details()).toContain('100.50');
+  });
+
+  it('SC-AP-05: when a period ends, the new bar is in progress, the old one waits, and nothing is called stale', async () => {
+    const { client } = show({ query: 'interval=1h&range=1m' });
+    await chart();
+    const start = (text: string) => String(Date.parse(text));
+    nowMs = Date.parse('2026-12-14T10:00:02Z');
+    client.history.now = '2026-12-14T10:00:00Z';
+    // The oracle has not stored the closed bar yet.
+    client.history.bars['2026-12-14T09:00:00Z'] = { open: null, high: null, low: null, close: null, volume: null, source: null, version: 0 };
+    await waitFor(() => expect(client.seriesReads).toHaveLength(2), { timeout: 3000 });
+    // From the last closed bar, which says how old the series is.
+    expect(client.seriesReads[1]).toMatchObject({ from: '2026-12-14T08:00:00Z', to: '2026-12-14T11:00:00Z', includeForming: true });
+    await waitFor(() => expect(screen.getAllByTestId('bar-in-progress')).toHaveLength(2));
+    const [old, current] = screen.getAllByTestId('bar-in-progress');
+    expect(old).toHaveAttribute('data-start', start('2026-12-14T09:00:00Z'));
+    expect(old).not.toHaveTextContent('In progress');
+    expect(current).toHaveAttribute('data-start', start('2026-12-14T10:00:00Z'));
+    expect(current).toHaveTextContent('In progress');
+    expect(details()).toContain('14 Dec 2026 10:00 UTC');
+    expect(screen.getByTestId('series-line')).not.toHaveTextContent('Stale');
+    client.history.bars = {};
+    act(() => client.emitBar({ interval: '1h', periodStart: '2026-12-14T09:00:00Z', periodEnd: '2026-12-14T10:00:00Z' }));
+    await waitFor(() => expect(screen.getAllByTestId('bar-in-progress')).toHaveLength(1));
+    expect(screen.getByTestId('series-line')).not.toHaveTextContent('Stale');
   });
 
   it('reads nothing for a change to another asset, interval, policy or time', async () => {
@@ -118,9 +146,15 @@ describe('Asset chart', () => {
 
   it('SC-AP-08: history that is still loading is shown so far and fills in', async () => {
     const client = fakeScreenClient();
-    client.history.answer = { historyStatus: 'LOADING', firstAvailable: null };
-    show({ timings: { ...QUICK, loadingMs: 20 } }, client);
+    const recent = Array.from({ length: 10 }, (_, i) => priceBar(`2026-12-${String(i + 1).padStart(2, '0')}T00:00:00Z`));
+    client.history.answer = { bars: recent, historyStatus: 'LOADING', firstAvailable: null };
+    const { client: same } = show({ timings: { ...QUICK, loadingMs: 200 } }, client);
     await chart();
+    expect(screen.getByText('Loading history')).toBeInTheDocument();
+    expect(candles()).toBe(10);
+    client.history.answer = { firstAvailable: '2026-11-01T00:00:00Z', historyStatus: 'LOADING' };
+    act(() => same.emitBar({ periodStart: '2026-11-01T00:00:00Z', periodEnd: '2026-12-14T00:00:00Z' }));
+    await waitFor(() => expect(candles()).toBeGreaterThan(40));
     expect(screen.getByText('Loading history')).toBeInTheDocument();
     client.history.answer = { firstAvailable: '2026-11-01T00:00:00Z' };
     await waitFor(() => expect(screen.queryByText('Loading history')).not.toBeInTheDocument());
@@ -159,6 +193,8 @@ describe('Asset chart', () => {
     client.history.bars['2026-12-12T00:00:00Z'] = { close: '99.50' };
     act(() => handlers.onOpen?.());
     await waitFor(() => expect(client.seriesReads).toHaveLength(2));
+    // All of the chart, so no hole and no missed correction is left.
+    expect(client.seriesReads[1]).toEqual(client.seriesReads[0]);
     expect(screen.queryByText('Reconnecting, prices are ageing')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('candles-fell').getAttribute('d')).not.toBe(''));
   });
@@ -263,6 +299,64 @@ describe('Asset chart', () => {
     await waitFor(() => expect(details()).toContain('30 Nov 2026'));
   });
 
+  it('at the first bar there is, the left arrow stays there', async () => {
+    const client = fakeScreenClient();
+    client.history.answer = { firstAvailable: '2026-12-01T00:00:00Z' };
+    show({ query: 'range=custom&from=2026-12-01T00:00:00Z&to=2026-12-04T00:00:00Z' }, client);
+    await chart();
+    fireEvent.keyDown(slider(), { key: 'Home' });
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' });
+    expect(details()).toContain('01 Dec 2026');
+  });
+
+  it('never shows another bar for one that is still being read', async () => {
+    const client = fakeScreenClient();
+    show({ query: 'range=custom&from=2026-12-01T00:00:00Z&to=2026-12-04T00:00:00Z' }, client);
+    await chart();
+    let arrive = () => {};
+    client.hold.series = () => new Promise((done) => (arrive = done));
+    fireEvent.keyDown(slider(), { key: 'Home' });
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' });
+    expect(details()).toBe('');
+    expect(slider()).toHaveAttribute('aria-valuetext', 'No bar here yet');
+    await act(async () => arrive());
+    await waitFor(() => expect(details()).toContain('30 Nov 2026'));
+  });
+
+  it('a drag cut short by a failure does not move the next one', async () => {
+    const { client } = show({ timings: { retryMs: 20 } });
+    let svg = await chart();
+    fireEvent.pointerDown(svg, { clientX: 100, button: 0 });
+    fireEvent.pointerMove(svg, { clientX: 375 });
+    client.fail.series = bffError(503, 'DEPENDENCY_UNAVAILABLE');
+    act(() => client.emitBar({ periodStart: '2026-08-01T00:00:00Z', periodEnd: '2026-08-02T00:00:00Z' }));
+    expect(await screen.findByText(/Prices are unavailable/)).toBeInTheDocument();
+    client.fail.series = undefined;
+    svg = await chart();
+    const shown = screen.getByTestId('range-line').textContent;
+    fireEvent.pointerDown(svg, { clientX: 100, button: 0 });
+    fireEvent.pointerMove(svg, { clientX: 106 });
+    expect(shown).toContain('06 Sep 2025 to 05 Sep 2026');
+    expect(screen.getByTestId('range-line')).toHaveTextContent('04 Sep 2025 to 03 Sep 2026');
+  });
+
+  it('a read of the newest bars that waited is dropped when the chart has left now', async () => {
+    const { client } = show({ timings: { ...QUICK, tailMs: 30 } });
+    const svg = await chart();
+    let arrive = () => {};
+    client.hold.series = () => new Promise((done) => (arrive = done));
+    await waitFor(() => expect(client.seriesReads.length).toBeGreaterThan(1));
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    client.hold.series = undefined;
+    fireEvent.pointerDown(svg, { clientX: 100, button: 0 });
+    fireEvent.pointerMove(svg, { clientX: 375 });
+    fireEvent.pointerUp(svg);
+    await act(async () => arrive());
+    await waitFor(() => expect(client.seriesReads.at(-1)?.to).toBe('2025-12-15T00:00:00Z'));
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect(client.seriesReads.every((q) => q.from < q.to)).toBe(true);
+  });
+
   it('shows custom dates, and says why it cannot', async () => {
     const { client } = show();
     await chart();
@@ -282,7 +376,7 @@ describe('Asset chart', () => {
     fireEvent.click(button('Show as table'));
     const rows = screen.getAllByTestId('bar-row');
     expect(rows).toHaveLength(365);
-    expect(rows[0]).toHaveTextContent('14 Dec 2026100.00102.0099.00101.001.5KCoinbaseIn progress');
+    expect(rows[0]).toHaveTextContent('14 Dec 2026100.00102.0099.00101.001,500.5CoinbaseIn progress');
     expect(rows[1]).toHaveTextContent('13 Dec 2026');
     expect(screen.queryByTestId('candle-chart')).not.toBeInTheDocument();
   });
@@ -302,9 +396,15 @@ describe('Asset chart', () => {
     const { client } = show({ symbol: 'COMP' });
     await chart();
     expect(screen.getByTestId('headline')).toHaveTextContent('No live price');
-    act(() => client.emitPrice({ asset: 'COMP', price: '42.10' }));
+    act(() => {
+      client.streams[0].handlers.onOpen?.();
+      client.emitPrice({ asset: 'COMP', price: '42.10' });
+    });
     expect(screen.getByTestId('headline')).toHaveTextContent('42.10');
     expect(screen.getByTestId('headline')).not.toHaveTextContent('24 h');
+    // Without the stream nothing says that it still holds.
+    act(() => client.streams[0].handlers.onLost?.(true));
+    expect(screen.getByTestId('headline')).toHaveTextContent('No live price');
   });
 
   it('an unknown symbol shows "Asset not found" with a link back', async () => {

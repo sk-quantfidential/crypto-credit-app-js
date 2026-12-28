@@ -89,13 +89,18 @@ function problemOf(error: unknown): SeriesProblem {
 }
 
 /** The next read, or null when nothing is left to do. Takes what it does off the list. */
-function nextJob(held: HeldSeries | null, window: Window, interval: BarInterval, todo: Todo): Job | null {
+function nextJob(held: HeldSeries | null, window: Window, interval: BarInterval, latestEnd: number, todo: Todo): Job | null {
   if (held === null || todo.whole || !touches(held.block, window)) {
     Object.assign(todo, nothing());
     return { kind: 'whole', ...window };
   }
   const missing = missingPart(held.block, window, interval, held.firstAvailable);
-  if (missing !== null) return { kind: 'part', ...missing };
+  if (missing !== null && missing.to === held.block.from) return { kind: 'part', ...missing };
+  if (missing !== null) {
+    // A new period began. Read from the last closed bar, because only that says how old the series is.
+    todo.tail = false;
+    return { kind: 'tail', from: tailStart(held.block, window), to: window.to };
+  }
   if (todo.changed !== null) {
     const from = Math.max(held.block.from, barStart(todo.changed.from, interval));
     const to = Math.min(held.block.to, todo.changed.to);
@@ -105,15 +110,16 @@ function nextJob(held: HeldSeries | null, window: Window, interval: BarInterval,
   }
   if (todo.tail) {
     todo.tail = false;
-    return { kind: 'tail', from: tailStart(held.block, window), to: window.to };
+    // The chart may have been moved away from now since this was asked for.
+    if (window.to >= latestEnd) return { kind: 'tail', from: tailStart(held.block, window), to: window.to };
   }
   return null;
 }
 
 function hold(before: HeldSeries | null, key: string, request: SeriesRequest, window: Window, job: Job, latestEnd: number, read: PriceSeries): HeldSeries {
   const same = before !== null && before.key === key && job.kind !== 'whole' ? before : null;
-  // Only a read that reaches the present can say how old the series is.
-  const current = job.to >= latestEnd;
+  // Only a read that reaches the present, and holds a closed bar, can say how old the series is.
+  const current = job.to >= latestEnd && (read.latestEventTime !== null || same === null);
   const loading = read.historyStatus === 'LOADING';
   return {
     key,
@@ -121,8 +127,8 @@ function hold(before: HeldSeries | null, key: string, request: SeriesRequest, wi
     window,
     block: mergeBlock(same?.block ?? null, blockOf(job, read.bars)),
     firstAvailable: read.firstAvailable !== null ? Date.parse(read.firstAvailable) : (same?.firstAvailable ?? null),
-    // A read of the newest bars says nothing about older history that is still being read.
-    loadingHistory: loading || (job.kind !== 'part' && (same?.loadingHistory ?? false)),
+    // A read of one part says nothing about history that is still being loaded for another.
+    loadingHistory: loading || (same?.loadingHistory ?? false),
     stale: current ? read.stale : (same?.stale ?? false),
     latest: current && read.latestEventTime !== null ? Date.parse(read.latestEventTime) : (same?.latest ?? null),
   };
@@ -168,7 +174,7 @@ export function useAssetSeries({ client, request, windowFor, latestEnd, reconnec
   useEffect(() => {
     if (running.current !== null || problem !== null) return;
     const window = { from, to };
-    const job = nextJob(mine, window, interval, todo.current);
+    const job = nextJob(mine, window, interval, latestEnd, todo.current);
     if (job === null) return;
     const controller = new AbortController();
     running.current = controller;

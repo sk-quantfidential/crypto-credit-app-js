@@ -83,6 +83,9 @@ export function rangeOffered(interval: BarInterval, range: ChartRange): boolean 
   return range !== 'all' && RANGE_MONTHS[range] <= RANGE_MONTHS[longest];
 }
 
+/** The longest any such range can be, so that one that fits still does after it is moved to other months. */
+const MOST_DAYS = { '1m': 31, '3m': 92, '1y': 366 } as const;
+
 /** "1 year", or null without a limit. */
 export function longestRange(interval: BarInterval): string | null {
   const longest = LONGEST[interval];
@@ -92,7 +95,7 @@ export function longestRange(interval: BarInterval): string | null {
 function tooLong(interval: BarInterval, from: number, to: number): boolean {
   const longest = LONGEST[interval];
   if (longest === null) return (to - from) / INTERVAL_MS[interval] > MAX_BARS_PER_READ;
-  return barStart(from, interval) < barStart(monthsBefore(to, RANGE_MONTHS[longest]), interval);
+  return to - from > MOST_DAYS[longest] * DAY;
 }
 
 function defaultSource(asset: CatalogueAsset): SeriesSource {
@@ -240,13 +243,19 @@ export function touches(a: Window, b: Window): boolean {
   return a.from <= b.to && b.from <= a.to;
 }
 
-/** What was read replaces what was known for the same time. A read that does not reach the block replaces all of it. */
+/**
+ * What was read replaces what was known for the same time. A read that does not reach the block replaces all of it. A bar in
+ * progress stays until its closed bar is there: just after a period ends, the oracle has not stored that yet (SC-AP-05).
+ */
 export function mergeBlock(block: Block | null, read: Block): Block {
   if (block === null || !touches(block, read)) return read;
+  const priced = new Set(read.bars.filter((b) => b.close !== null).map((b) => b.time));
+  const kept = block.bars.filter((b) => !b.closed && b.time >= read.from && b.time < read.to && !priced.has(b.time));
+  const known = kept.length === 0 ? read.bars : [...read.bars.filter((b) => !kept.some((k) => k.time === b.time)), ...kept].sort((a, b) => a.time - b.time);
   return {
     from: Math.min(block.from, read.from),
     to: Math.max(block.to, read.to),
-    bars: [...block.bars.filter((b) => b.time < read.from), ...read.bars, ...block.bars.filter((b) => b.time >= read.to)],
+    bars: [...block.bars.filter((b) => b.time < read.from), ...known, ...block.bars.filter((b) => b.time >= read.to)],
   };
 }
 
@@ -300,10 +309,10 @@ export function barTitle(bar: Bar, interval: BarInterval): string {
 
 export const CALCULATED = 'Calculated: no provider data';
 
-/** What is special about a bar, in words. */
-export function barNotes(bar: Bar): string[] {
+/** What is special about a bar, in words. `newest`: start of the newest bar there is. */
+export function barNotes(bar: Bar, newest: number): string[] {
   return [
-    ...(bar.closed ? [] : ['In progress']),
+    ...(bar.closed ? [] : [bar.time >= newest ? 'In progress' : 'Waiting for the closed bar']),
     ...(bar.calculated ? [CALCULATED] : []),
     ...(bar.close === null ? ['No price for this period'] : []),
     ...(bar.corrected ? ['Corrected'] : []),
