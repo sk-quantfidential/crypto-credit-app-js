@@ -247,6 +247,7 @@ describe('FetchBffClient', () => {
     const line = {
       loan_id: 'LOAN-005', borrower: 'Crypto Trading Group', asset: 'BTC', closed_at: null, latest_distance_pct: -7.4,
       latest_ltv: 0.752, maintenance_margin_ltv: 0.7, points: [{ time: '2026-01-01T01:00:00Z', distance_pct: -7.4, calculated: true }],
+      gaps: [{ start: '2026-01-01T03:00:00Z', end: '2026-01-01T05:00:00Z' }],
     };
     const unpriced = { ...line, loan_id: 'LOAN-009', latest_distance_pct: null, latest_ltv: null, points: [] };
     const fetch = jest.fn(async (_url: string, _init?: RequestInit) =>
@@ -256,6 +257,7 @@ describe('FetchBffClient', () => {
     expect(fetch.mock.calls[0][0]).toBe('/api/v1/history/margin-distance?asset=BTC&start_date=2026-01-01&end_date=2026-01-02');
     expect(distance.lines.map((l) => [l.loanId, l.latestDistancePct])).toEqual([['LOAN-009', null], ['LOAN-005', -7.4]]);
     expect(distance.lines[1].points).toEqual([{ time: '2026-01-01T01:00:00Z', distancePct: -7.4, calculated: true }]);
+    expect(distance.lines[1].gaps).toEqual([{ start: '2026-01-01T03:00:00Z', end: '2026-01-01T05:00:00Z' }]);
     expect(distance.historyStatus).toBe('READY');
   });
 

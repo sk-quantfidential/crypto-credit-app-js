@@ -171,8 +171,9 @@ export interface MarginLevelSet {
 /** The levels in force from `from` until the next step, and the collateral prices that reach them. */
 export interface LevelStep extends MarginLevelSet {
   readonly from: string;
-  readonly maintenancePrice: DecimalString;
-  readonly liquidationPrice: DecimalString;
+  /** Null once the balance is zero: no price reaches a level then. */
+  readonly maintenancePrice: DecimalString | null;
+  readonly liquidationPrice: DecimalString | null;
 }
 
 export interface EventEffect {
@@ -234,6 +235,8 @@ export interface MarginDistanceLine {
   readonly latestLtv: number | null;
   readonly maintenanceMarginLtv: number | null;
   readonly points: readonly DistancePoint[];
+  /** Periods of the loan's life with no price at all: the line breaks there. */
+  readonly gaps: readonly TimePeriod[];
 }
 
 export interface MarginDistanceSeries {

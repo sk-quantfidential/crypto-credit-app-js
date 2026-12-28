@@ -41,15 +41,18 @@ Implements `app_drawdown_ltv_history_screen_spec.md` v0.6.0 and `app_drawdown_lt
 - While prices load, the screen shows what there is and asks again every 10 seconds.
 - If margin call records cannot be read, the screen says so. It never says "none".
 - What is shown keeps the filters it was loaded with, so a failed load never puts old data under new filters.
+- Figures of a past range, or of a past "As known on" date, are never called "now".
+- If the drawdown figures cannot be read, the distances still show, and the figures read "Not known".
 - The old screen's default clock was a new function on each render, which made it load again after every answer. Fixed.
 
 ## Quality Assurance
 
-- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 254 tests in 19 suites passed. `npm run build`:
+- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 265 tests in 19 suites passed. `npm run build`:
   succeeded.
 - Production build in Chromium against the live services (Pricing Oracle with real Coinbase prices, Portfolio Manager,
   Margin Monitor, BFF; sign-in faked): both views, one year, 60 days and three days, "As known on", arrow keys, and an
   800 px window. No Content Security Policy errors.
+- A separate fresh review found no blockers. Its findings are fixed here.
 
 ## Security Considerations
 

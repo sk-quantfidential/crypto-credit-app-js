@@ -22,11 +22,10 @@ export const OUTCOME_STYLE: Readonly<Record<MarginCallOutcome, OutcomeStyle>> = 
   CLEARED_BY_EXCEPTION: { label: 'Cleared by exception', colour: '#95a5a6', hollow: false, icon: '\u2013' },
 };
 
-/** A call to review is orange with a question mark, whatever its outcome (S7). */
+/** A call to review is orange with a question mark, whatever its outcome (S7). Its words still give the outcome. */
 export function callStyle(call: { readonly outcome: MarginCallOutcome; readonly needsReview: boolean }): OutcomeStyle {
-  return call.needsReview
-    ? { label: 'Needs review', colour: '#f4a261', hollow: true, icon: '?' }
-    : OUTCOME_STYLE[call.outcome];
+  const style = OUTCOME_STYLE[call.outcome];
+  return call.needsReview ? { label: `${style.label}, needs review`, colour: '#f4a261', hollow: true, icon: '?' } : style;
 }
 
 export const SEGMENT_LABEL: Readonly<Record<BorrowerSegmentName, string>> = {

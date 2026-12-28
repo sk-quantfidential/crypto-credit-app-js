@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   DAY,
+  linePath,
   lineSegments,
   paddedDomain,
   place,
@@ -75,6 +76,18 @@ describe('lines', () => {
     const scale: Scale = { domain: [0, 10], range: [0, 10] };
     expect(stepPath([{ time: 0, value: 7 }, { time: 4, value: 6 }], 10, scale, scale)).toBe('M0.0,7.0H4.0V6.0H10.0');
     expect(stepPath([], 10, scale, scale)).toBe('');
+  });
+
+  it('a level stops while it has no value, and never runs back past its last step', () => {
+    const scale: Scale = { domain: [0, 10], range: [0, 10] };
+    const steps = [{ time: 0, value: 7 }, { time: 4, value: null }, { time: 6, value: 5 }];
+    expect(stepPath(steps, 10, scale, scale)).toBe('M0.0,7.0H4.0M6.0,5.0H10.0');
+    expect(stepPath([{ time: 0, value: 7 }, { time: 8, value: 5 }], 6, scale, scale)).toBe('M0.0,7.0H8.0V5.0H8.0');
+  });
+
+  it('a point with no neighbour is still drawn', () => {
+    const scale: Scale = { domain: [0, 10], range: [0, 10] };
+    expect(linePath([p(5)], scale, scale)).toBe('M5.0,5.0m-1.5,0h3');
   });
 });
 

@@ -257,8 +257,8 @@ export function parseLtvTimeSeries(raw: Json): LtvTimeSeries {
     levelSteps: list(raw.level_steps).map((s) => ({
       ...levels(s),
       from: str(s.from),
-      maintenancePrice: str(s.maintenance_price),
-      liquidationPrice: str(s.liquidation_price),
+      maintenancePrice: strOrNull(s.maintenance_price),
+      liquidationPrice: strOrNull(s.liquidation_price),
     })),
     series: list(raw.ltv_series).map((p) => ({
       time: str(p.time),
@@ -319,6 +319,7 @@ export function parseMarginDistanceSeries(raw: Json): MarginDistanceSeries {
         distancePct: num(p.distance_pct),
         calculated: p.calculated === true,
       })),
+      gaps: periods(l.gaps),
     })),
   };
 }

@@ -54,12 +54,18 @@ interface Filters {
   readonly knownOn: string | null;
 }
 
+/** The drawdown figures are a second request: when it fails, the distances still show (SC-DH-18). */
+interface Drawdowns {
+  readonly analysis: DrawdownAnalysis | null;
+  readonly problem: 'none' | 'waiting' | 'failed';
+}
+
 interface Loaded {
   readonly filters: Filters;
   readonly at: Date;
   readonly calls: MarginCallHistory | null;
   readonly view:
-    | { readonly kind: 'portfolio'; readonly distance: MarginDistanceSeries; readonly drawdowns: DrawdownAnalysis | null }
+    | { readonly kind: 'portfolio'; readonly distance: MarginDistanceSeries; readonly drawdowns: Drawdowns }
     | { readonly kind: 'loan'; readonly series: LtvTimeSeries };
 }
 
@@ -73,13 +79,14 @@ function problemOf(error: unknown): Problem | null {
   return error.error === 'DEPENDENCY_UNAVAILABLE' ? 'waiting' : 'error';
 }
 
-/** The answer, or null when there is none for these filters; any other failure is thrown on. */
-async function orNoData<T>(request: Promise<T>): Promise<T | null> {
+async function readDrawdowns(request: Promise<DrawdownAnalysis>): Promise<Drawdowns> {
   try {
-    return await request;
+    return { analysis: await request, problem: 'none' };
   } catch (error) {
-    if (problemOf(error) === 'no-data') return null;
-    throw error;
+    const problem = problemOf(error);
+    if (problem === null || problem === 'forbidden') throw error;
+    if (problem === 'no-data') return { analysis: null, problem: 'none' };
+    return { analysis: null, problem: problem === 'waiting' ? 'waiting' : 'failed' };
   }
 }
 
@@ -101,15 +108,16 @@ async function loadHistory(client: IBffClient, filters: Filters, at: Date, signa
   };
   const asset = filters.asset ?? undefined;
   const loanId = filters.loanId ?? undefined;
-  const calls = orUnreadable(client.getMarginCallHistory({ ...range, asset, loanId }, signal));
   if (loanId !== undefined) {
+    // Without the asset: a loan id names one loan, whatever the Asset filter says.
+    const calls = orUnreadable(client.getMarginCallHistory({ ...range, loanId }, signal));
     const [series, history] = await Promise.all([client.getLtvTimeSeries({ ...range, loanId }, signal), calls]);
     return { filters, at, calls: history, view: { kind: 'loan', series } };
   }
   const [distance, drawdowns, history] = await Promise.all([
     client.getMarginDistanceSeries({ ...range, asset }, signal),
-    orNoData(client.getDrawdownAnalysis({ ...range, asset }, signal)),
-    calls,
+    readDrawdowns(client.getDrawdownAnalysis({ ...range, asset }, signal)),
+    orUnreadable(client.getMarginCallHistory({ ...range, asset }, signal)),
   ]);
   return { filters, at, calls: history, view: { kind: 'portfolio', distance, drawdowns } };
 }
@@ -118,7 +126,9 @@ function pricesLoading(loaded: Loaded): boolean {
   const { view } = loaded;
   return view.kind === 'loan'
     ? view.series.historyStatus === 'LOADING'
-    : view.distance.historyStatus === 'LOADING' || view.drawdowns?.historyStatus === 'LOADING';
+    : view.distance.historyStatus === 'LOADING' ||
+        view.drawdowns.analysis?.historyStatus === 'LOADING' ||
+        view.drawdowns.problem === 'waiting';
 }
 
 /** The time of the latest price in what is shown. */
@@ -154,26 +164,30 @@ export function DrawdownHistoryScreen({ client, now = systemClock }: DrawdownHis
   const [reload, setReload] = useState(0);
 
   const load = useCallback(
-    async (current: Filters, signal: AbortSignal) => {
+    async (current: Filters, signal: AbortSignal): Promise<'again' | 'failed' | 'done'> => {
       setBusy(true);
       try {
         const next = await loadHistory(client, current, now(), signal);
-        if (signal.aborted) return false;
+        if (signal.aborted) return 'done';
         setLoaded(next);
         setProblem(null);
         if (next.view.kind === 'portfolio') setLoans(next.view.distance.lines);
         setSettled(true);
         setBusy(false);
-        return pricesLoading(next);
+        return pricesLoading(next) ? 'again' : 'done';
       } catch (error) {
-        if (signal.aborted) return false;
+        if (signal.aborted) return 'done';
         const found = problemOf(error);
         // SC-DH-17: what was shown stays shown, unless the answer is that there is nothing to show.
-        if (found === 'no-data') setLoaded(null);
+        if (found === 'no-data') {
+          setLoaded(null);
+          if (current.loanId === null) setLoans([]);
+        }
         setProblem(found);
         setSettled(true);
         setBusy(false);
-        return found === 'waiting';
+        if (found === 'waiting') return 'again';
+        return found === 'error' ? 'failed' : 'done';
       }
     },
     [client, now],
@@ -182,9 +196,12 @@ export function DrawdownHistoryScreen({ client, now = systemClock }: DrawdownHis
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let waiting = false;
     const ask = async () => {
-      const askAgain = await load(filters, controller.signal);
-      if (askAgain && !controller.signal.aborted) timer = setTimeout(() => void ask(), ASK_AGAIN_MS);
+      const answer = await load(filters, controller.signal);
+      // One failed request does not end the wait for prices that were still loading.
+      waiting = answer === 'again' || (waiting && answer === 'failed');
+      if (waiting && !controller.signal.aborted) timer = setTimeout(() => void ask(), ASK_AGAIN_MS);
     };
     void Promise.resolve().then(ask);
     return () => {
@@ -237,6 +254,7 @@ export function DrawdownHistoryScreen({ client, now = systemClock }: DrawdownHis
   const domain = loaded === null ? null : chartDomain(loaded.filters.startDate, loaded.filters.endDate, loaded.at);
   const shownFor = loaded?.filters ?? filters;
   const knownOn = knownAtFor(shownFor.knownOn, loaded?.at ?? now()) === undefined ? null : shownFor.knownOn;
+  const past = loaded !== null && (knownOn !== null || loaded.filters.endDate < isoDate(loaded.at));
   const loanOptions = filters.loanId !== null && !loans.some((l) => l.loanId === filters.loanId) ? [filters.loanId] : [];
 
   return (
@@ -289,9 +307,11 @@ export function DrawdownHistoryScreen({ client, now = systemClock }: DrawdownHis
           <select
             aria-label="Asset"
             value={filters.asset ?? 'ALL'}
-            onChange={(e) =>
-              setFilters((f) => ({ ...f, loanId: null, asset: e.target.value === 'ALL' ? null : (e.target.value as CollateralAsset) }))
-            }
+            onChange={(e) => {
+              // The Loan list belongs to the last portfolio shown: empty until the new one arrives.
+              setLoans([]);
+              setFilters((f) => ({ ...f, loanId: null, asset: e.target.value === 'ALL' ? null : (e.target.value as CollateralAsset) }));
+            }}
             className={FIELD}
           >
             <option value="ALL">All assets</option>
@@ -369,10 +389,11 @@ export function DrawdownHistoryScreen({ client, now = systemClock }: DrawdownHis
       {loaded !== null && domain !== null && loaded.view.kind === 'portfolio' && (
         <PortfolioHistoryView
           distance={loaded.view.distance}
-          drawdowns={loaded.view.drawdowns}
+          drawdowns={loaded.view.drawdowns.analysis}
+          drawdownsFailed={loaded.view.drawdowns.problem !== 'none'}
           calls={loaded.calls}
           domain={domain}
-          past={loaded.filters.endDate < isoDate(loaded.at)}
+          past={past}
           onOpen={openLoan}
         />
       )}
@@ -383,7 +404,7 @@ export function DrawdownHistoryScreen({ client, now = systemClock }: DrawdownHis
           borrower={loans.find((l) => l.loanId === loaded.filters.loanId)?.borrower ?? null}
           calls={loaded.calls}
           domain={domain}
-          past={loaded.filters.endDate < isoDate(loaded.at)}
+          past={past}
           onBack={() => openLoan(null)}
         />
       )}

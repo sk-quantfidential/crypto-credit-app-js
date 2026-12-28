@@ -17,7 +17,7 @@ import {
 } from '@/application/screens/loanHistory';
 import { formatPct, formatUsd, regimeLabel } from '@/application/screens/presentation';
 import { formatDay, formatTime } from '@/application/screens/timeChart';
-import { CALCULATED_TEXT, CALLS_UNREADABLE, HistoryPanel } from './HistoryPanel';
+import { CALCULATED_TEXT, CALLS_NOT_DRAWN, HistoryPanel } from './HistoryPanel';
 import { LoanHistoryChart } from './LoanHistoryChart';
 import { MarginCallTable } from './MarginCallTable';
 
@@ -27,7 +27,7 @@ export interface LoanHistoryViewProps {
   readonly borrower: string | null;
   readonly calls: MarginCallHistory | null;
   readonly domain: readonly [number, number];
-  /** The range ends before today, so the figures are of its last point, not of now. */
+  /** The range or the As known on date ends before today: the figures are of the last point, not of now. */
   readonly past: boolean;
   readonly onBack: () => void;
 }
@@ -64,12 +64,8 @@ export function pointDetails(series: LtvTimeSeries, index: number): [string, str
     ['Price', shortPrice(point.collateralPrice)],
     ['Collateral', `${tidyQuantity(point.collateralQuantity)} ${series.asset}`],
     ['Balance', formatUsd(point.loanBalance)],
-    ...(step === null
-      ? []
-      : ([
-          ['Maintenance price', shortPrice(step.maintenancePrice)],
-          ['Liquidation price', shortPrice(step.liquidationPrice)],
-        ] as [string, string][])),
+    ['Maintenance price', shortPrice(step?.maintenancePrice ?? null)],
+    ['Liquidation price', shortPrice(step?.liquidationPrice ?? null)],
   ];
 }
 
@@ -117,11 +113,12 @@ function EventsTable({ series }: { series: LtvTimeSeries }) {
 export function LoanHistoryView({ series, borrower, calls, domain, past, onBack }: LoanHistoryViewProps) {
   const [showRegime, setShowRegime] = useState(false);
   const [showRefund, setShowRefund] = useState(false);
-  const [cursor, setCursor] = useState<number | null>(null);
+  // The cursor is a place in one answer: new data starts without one.
+  const [placed, setPlaced] = useState<{ series: LtvTimeSeries; index: number | null }>({ series, index: null });
+  const cursor = placed.series === series ? placed.index : null;
   const points = series.series;
   const latest = points.at(-1) ?? null;
-  // A reload can bring fewer points than the cursor's place.
-  const shown = cursor !== null && cursor < points.length ? cursor : points.length - 1;
+  const shown = cursor ?? points.length - 1;
   const point = points[shown] ?? null;
   const details = point === null ? [] : pointDetails(series, shown);
   const step = latest === null ? null : stepAt(series.levelSteps, Date.parse(latest.time));
@@ -150,7 +147,7 @@ export function LoanHistoryView({ series, borrower, calls, domain, past, onBack 
         ) : (
           <>
             {past && series.closedAt === null && (
-              <p className="text-xs text-warning mb-1">Figures at the end of the chosen period, {formatTime(latest.time)} UTC</p>
+              <p className="text-xs text-warning mb-1">Figures at the last price shown, {formatTime(latest.time)} UTC</p>
             )}
             {series.closedAt !== null ? (
               <p className="text-lg font-bold mb-3" data-testid="loan-figures">
@@ -170,7 +167,7 @@ export function LoanHistoryView({ series, borrower, calls, domain, past, onBack 
                   {tidyQuantity(latest.collateralQuantity)} {series.asset}
                 </Figure>
                 <Figure label={past ? 'Price / at Maintenance' : 'Price now / at Maintenance'}>
-                  {shortPrice(latest.collateralPrice)} / {step === null ? '' : shortPrice(step.maintenancePrice)}
+                  {shortPrice(latest.collateralPrice)} / {shortPrice(step?.maintenancePrice ?? null)}
                 </Figure>
               </dl>
             )}
@@ -211,7 +208,7 @@ export function LoanHistoryView({ series, borrower, calls, domain, past, onBack 
             )}
             {!series.marginEventsAvailable && (
               <p role="status" className="text-warning mb-1">
-                {CALLS_UNREADABLE}
+                {CALLS_NOT_DRAWN}
               </p>
             )}
 
@@ -220,8 +217,8 @@ export function LoanHistoryView({ series, borrower, calls, domain, past, onBack 
               domain={domain}
               showRegime={showRegime}
               showRefund={showRefund}
-              cursor={cursor !== null && cursor < points.length ? cursor : null}
-              onCursor={setCursor}
+              cursor={cursor}
+              onCursor={(index) => setPlaced({ series, index })}
               cursorText={point === null ? '' : `${formatTime(point.time)}: ${details.map((d) => d.join(' ')).join(', ')}`}
             />
 

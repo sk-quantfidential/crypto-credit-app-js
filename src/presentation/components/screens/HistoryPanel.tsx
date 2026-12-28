@@ -22,4 +22,6 @@ export function HistoryPanel({ title, children, aside, muted = false }: HistoryP
 }
 
 export const CALCULATED_TEXT = 'Calculated price: no market price for this time';
-export const CALLS_UNREADABLE = 'Margin call records cannot be read, so no calls are shown';
+/** On the chart, and where the calls would be listed (SC-DH-01m). Either source can fail without the other. */
+export const CALLS_NOT_DRAWN = 'Margin call records cannot be read, so no calls are shown';
+export const CALLS_UNREADABLE = 'Margin call records cannot be read, so none are listed';

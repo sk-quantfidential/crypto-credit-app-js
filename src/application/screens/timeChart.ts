@@ -105,14 +105,14 @@ export interface Span {
   readonly end: number;
 }
 
-export interface LineSegment {
+export interface LineSegment<P extends LinePoint = LinePoint> {
   readonly calculated: boolean;
-  readonly points: readonly LinePoint[];
+  readonly points: readonly P[];
 }
 
 /** The line in pieces: broken at each gap, and a new piece where the price changes between market and calculated. */
-export function lineSegments(points: readonly LinePoint[], gaps: readonly Span[] = []): LineSegment[] {
-  const segments: { calculated: boolean; points: LinePoint[] }[] = [];
+export function lineSegments<P extends LinePoint>(points: readonly P[], gaps: readonly Span[] = []): LineSegment<P>[] {
+  const segments: { calculated: boolean; points: P[] }[] = [];
   points.forEach((point, i) => {
     const previous = points[i - 1];
     const current = segments.at(-1);
@@ -128,18 +128,30 @@ export function lineSegments(points: readonly LinePoint[], gaps: readonly Span[]
 }
 
 export function linePath(points: readonly { time: number; value: number }[], x: Scale, y: Scale): string {
-  return points
+  const path = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${place(x, p.time).toFixed(1)},${place(y, p.value).toFixed(1)}`)
     .join('');
+  // A point with no neighbour has no line to be part of: a short mark keeps it visible.
+  return points.length === 1 ? `${path}m-1.5,0h3` : path;
 }
 
-/** A level that holds from each step until the next, and the last until `end`: never sloped. */
-export function stepPath(steps: readonly { time: number; value: number }[], end: number, x: Scale, y: Scale): string {
+/**
+ * A level that holds from each step until the next, and the last until `end`: never sloped. A null value is a time without
+ * the level, which leaves a break.
+ */
+export function stepPath(
+  steps: readonly { time: number; value: number | null }[],
+  end: number,
+  x: Scale,
+  y: Scale,
+): string {
   return steps
     .map((step, i) => {
+      if (step.value === null) return '';
       const height = place(y, step.value).toFixed(1);
-      const until = place(x, steps[i + 1]?.time ?? end).toFixed(1);
-      return `${i === 0 ? `M${place(x, step.time).toFixed(1)},${height}` : `V${height}`}H${until}`;
+      // The last step can be later than the last price; the line never runs back.
+      const until = place(x, steps[i + 1]?.time ?? Math.max(end, step.time)).toFixed(1);
+      return `${(steps[i - 1]?.value ?? null) === null ? `M${place(x, step.time).toFixed(1)},${height}` : `V${height}`}H${until}`;
     })
     .join('');
 }

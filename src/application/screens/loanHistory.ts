@@ -14,7 +14,7 @@ import type {
   MarginDistanceLine,
 } from '@/application/dtos/screens';
 import { Decimal, isDecimalString } from '@/domain/value-objects/Decimal';
-import { formatQuantity, formatUsd, isoDate } from './presentation';
+import { NO_VALUE, formatQuantity, formatUsd, isoDate } from './presentation';
 import { DAY, formatTime } from './timeChart';
 
 /** The end of the chosen day, or null (now) for today: the BFF refuses a time that has not come yet. */
@@ -214,6 +214,8 @@ export function nearestLoan(lines: readonly MarginDistanceLine[]): MarginDistanc
 
 export interface LoanRow {
   readonly line: MarginDistanceLine;
+  /** The day of the last price, when that is more than a day behind the other loans; otherwise null. */
+  readonly staleSince: string | null;
   readonly maxDrawdownPct: number | null;
   /** Null when the margin call records could not be read: no number then, never zero (SC-DH-01m). */
   readonly marginCalls: number | null;
@@ -224,16 +226,19 @@ export function loanRows(
   drawdowns: DrawdownAnalysis | null,
   calls: MarginCallHistory | null,
 ): LoanRow[] {
+  const lastTime = (line: MarginDistanceLine) => Date.parse(line.points.at(-1)?.time ?? '');
+  const newest = Math.max(0, ...lines.map(lastTime).filter((t) => !Number.isNaN(t)));
   return lines.map((line) => ({
     line,
+    staleSince: line.closedAt === null && newest - lastTime(line) > DAY ? (line.points.at(-1)?.time ?? null) : null,
     maxDrawdownPct: drawdowns?.loans.find((d) => d.loanId === line.loanId)?.maxDrawdownPct ?? null,
     marginCalls: calls === null ? null : calls.calls.filter((c) => c.loanId === line.loanId).length,
   }));
 }
 
 /** A price for the details line: whole dollars from 1,000 up, cents below. */
-export function shortPrice(value: string): string {
-  if (!isDecimalString(value)) return value;
+export function shortPrice(value: string | null): string {
+  if (!isDecimalString(value)) return NO_VALUE;
   const text = Decimal.parse(value).rescale(2).toString();
   const whole = text.split('.')[0];
   return whole.replace('-', '').length >= 4 ? formatUsd(value) : `$${text}`;

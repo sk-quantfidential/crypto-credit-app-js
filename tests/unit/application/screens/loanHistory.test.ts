@@ -127,7 +127,13 @@ describe('portfolio', () => {
       ['LOAN-001', 0.25, 2],
       ['LOAN-006', null, 1],
     ]);
+    expect(rows.every((r) => r.staleSince === null)).toBe(true);
     expect(loanRows(DISTANCE.lines, null, null).every((r) => r.marginCalls === null)).toBe(true);
+  });
+
+  it('a running loan whose last price is over a day behind the others is named as old', () => {
+    const old = { ...DISTANCE.lines[2], points: DISTANCE.lines[2].points.slice(0, 1) };
+    expect(loanRows([DISTANCE.lines[1], old], null, null).map((r) => r.staleSince)).toEqual([null, '2026-03-02T00:00:00Z']);
   });
 
   it('distances, prices, quantities and the balance basis in words', () => {
@@ -135,6 +141,7 @@ describe('portfolio', () => {
     expect(distanceWords(-7.4)).toBe('7.4% past');
     expect(shortPrice('47968.16')).toBe('$47,968');
     expect(shortPrice('991.294')).toBe('$991.29');
+    expect(shortPrice(null)).toBe('\u2014');
     expect(tidyQuantity('15519.80')).toBe('15,519.8');
     expect(tidyQuantity('200')).toBe('200');
     expect(basisWords('principal')).toBe('LTV on principal');

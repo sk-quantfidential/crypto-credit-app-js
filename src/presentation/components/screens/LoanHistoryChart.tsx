@@ -23,6 +23,7 @@ import {
   valueTicks,
   type LinePoint,
   type Scale,
+  type Span,
 } from '@/application/screens/timeChart';
 import { useWidth } from './useWidth';
 
@@ -57,7 +58,13 @@ interface Level {
   readonly label: string;
   readonly colour: string;
   readonly width: number;
-  readonly steps: readonly { time: number; value: number }[];
+  /** A null value is a time at which the level has no price. */
+  readonly steps: readonly { time: number; value: number | null }[];
+}
+
+/** For a place on the screen only: a price shown as text stays a decimal string. */
+function toPixelsOnly(price: string | null): number | null {
+  return price === null ? null : Number(price);
 }
 
 function level(
@@ -67,10 +74,7 @@ function level(
 ): Level {
   return {
     ...style,
-    steps: steps.flatMap((s) => {
-      const value = read(s);
-      return value === null ? [] : [{ time: Date.parse(s.from), value }];
-    }),
+    steps: steps.map((s) => ({ time: Date.parse(s.from), value: read(s) })),
   };
 }
 
@@ -89,13 +93,12 @@ export interface LoanHistoryChartProps {
 
 function Line({ points, gaps, x, y, width }: {
   points: readonly LinePoint[];
-  gaps: LtvTimeSeries['gaps'];
+  gaps: readonly Span[];
   x: Scale;
   y: Scale;
   width: number;
 }) {
-  const spans = gaps.map((g) => ({ start: Date.parse(g.start), end: Date.parse(g.end) }));
-  return lineSegments(points, spans).map((segment, i) => (
+  return lineSegments(points, gaps).map((segment, i) => (
     <path
       key={i}
       d={linePath(segment.points, x, y)}
@@ -122,6 +125,7 @@ export function LoanHistoryChart({
   const right = Math.max(LEFT + 100, width - RIGHT);
   const x: Scale = { domain, range: [LEFT, right] };
   const points = series.series;
+  const gaps = series.gaps.map((g) => ({ start: Date.parse(g.start), end: Date.parse(g.end) }));
 
   const calls = series.marginEvents
     .map((e) => ({ ...e, at: Date.parse(e.time), style: callStyle(e) }))
@@ -149,14 +153,13 @@ export function LoanHistoryChart({
     level(LIQUIDATION, series.levelSteps, (s) => s.liquidationTriggerLtv),
     ...(showRefund ? [level(REFUND, series.levelSteps, (s) => s.refundLtv)] : []),
   ];
-  // Pixel positions only: the prices shown as text stay decimal strings.
   const priceLevels = [
-    level(MAINTENANCE, series.levelSteps, (s) => Number(s.maintenancePrice)),
-    level(LIQUIDATION, series.levelSteps, (s) => Number(s.liquidationPrice)),
+    level(MAINTENANCE, series.levelSteps, (s) => toPixelsOnly(s.maintenancePrice)),
+    level(LIQUIDATION, series.levelSteps, (s) => toPixelsOnly(s.liquidationPrice)),
   ];
   const ltvLine = points.map((p) => ({ time: Date.parse(p.time), value: p.ltv, calculated: p.calculated }));
   const priceLine = points.map((p) => ({ time: Date.parse(p.time), value: Number(p.collateralPrice), calculated: p.calculated }));
-  const values = (lines: readonly Level[]) => lines.flatMap((l) => l.steps.map((s) => s.value));
+  const values = (lines: readonly Level[]) => lines.flatMap((l) => l.steps.flatMap((s) => s.value ?? []));
   const y: Scale = {
     domain: paddedDomain([...ltvLine.map((p) => p.value), ...points.flatMap((p) => p.dayHighLtv ?? []), ...values(ltvLevels)]),
     range: [ltvBottom, ltvTop],
@@ -183,7 +186,7 @@ export function LoanHistoryChart({
     const labels = [
       ...lines.flatMap((l) => {
         const last = l.steps.at(-1);
-        return last ? [{ label: l.label, colour: l.colour, value: last.value }] : [];
+        return last && last.value !== null ? [{ label: l.label, colour: l.colour, value: last.value }] : [];
       }),
       ...(own ? [{ ...own, colour: WHITE }] : []),
     ];
@@ -195,7 +198,10 @@ export function LoanHistoryChart({
     ));
   };
 
-  const band = points.filter((p) => p.dayHighLtv !== null).map((p) => ({ time: Date.parse(p.time), low: p.ltv, high: p.dayHighLtv ?? p.ltv }));
+  const band = lineSegments(
+    points.flatMap((p) => (p.dayHighLtv === null ? [] : [{ time: Date.parse(p.time), value: p.ltv, high: p.dayHighLtv, calculated: false }])),
+    gaps,
+  );
   const at = cursor === null ? null : (points[cursor] ?? null);
   const cursorX = at === null ? null : place(x, Date.parse(at.time));
 
@@ -278,8 +284,8 @@ export function LoanHistoryChart({
           </text>
         )}
         {!loading &&
-          series.gaps
-            .map((g) => ({ from: inDomain(Math.max(Date.parse(g.start), started, noPriceUntil ?? domain[0])), until: inDomain(Date.parse(g.end)) }))
+          gaps
+            .map((g) => ({ from: inDomain(Math.max(g.start, started, noPriceUntil ?? domain[0])), until: inDomain(g.end) }))
             .filter((g) => g.until > g.from)
             .map((g) => (
               <g key={g.from} data-testid="price-gap">
@@ -297,20 +303,23 @@ export function LoanHistoryChart({
           <path key={l.label} data-price-level={l.label} d={stepPath(l.steps, inDomain(lineEnd), x, yPrice)} fill="none" stroke={l.colour} strokeWidth={l.width} strokeDasharray={LEVEL_DASH} />
         ))}
 
-        {band.length > 1 && (
-          <path
-            data-testid="day-high-band"
-            d={`${linePath(band.map((p) => ({ time: p.time, value: p.high })), x, y)}${linePath(
-              band.map((p) => ({ time: p.time, value: p.low })).reverse(), x, y).replace('M', 'L')}Z`}
-            fill={WHITE}
-            fillOpacity={0.3}
-          />
-        )}
+        {band
+          .filter((piece) => piece.points.length > 1)
+          .map((piece) => (
+            <path
+              key={piece.points[0].time}
+              data-testid="day-high-band"
+              d={`${linePath(piece.points.map((p) => ({ time: p.time, value: p.high })), x, y)}${linePath(
+                [...piece.points].reverse(), x, y).replace('M', 'L')}Z`}
+              fill={WHITE}
+              fillOpacity={0.3}
+            />
+          ))}
         <g data-testid="ltv-line">
-          <Line points={ltvLine} gaps={series.gaps} x={x} y={y} width={2} />
+          <Line points={ltvLine} gaps={gaps} x={x} y={y} width={2} />
         </g>
         <g data-testid="price-line">
-          <Line points={priceLine} gaps={series.gaps} x={x} y={yPrice} width={1.5} />
+          <Line points={priceLine} gaps={gaps} x={x} y={yPrice} width={1.5} />
         </g>
         {daysPastMaintenance(series).map((d) => (
           <circle key={d.time} data-testid="day-past-maintenance" cx={place(x, d.time)} cy={place(y, d.ltv)} r={2.5} fill={LIQUIDATION.colour} />

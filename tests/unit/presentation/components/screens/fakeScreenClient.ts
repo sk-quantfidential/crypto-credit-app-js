@@ -203,6 +203,7 @@ export function distanceLine(overrides: Partial<MarginDistanceLine> = {}): Margi
       { time: '2026-03-02T00:00:00Z', distancePct: 24.3, calculated: false },
       { time: '2026-12-14T00:00:00Z', distancePct: 29.51, calculated: false },
     ],
+    gaps: [],
     ...overrides,
   };
 }

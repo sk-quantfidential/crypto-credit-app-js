@@ -7,7 +7,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { ASK_AGAIN_MS, DrawdownHistoryScreen, HISTORY_NOTE } from '@/presentation/components/screens/DrawdownHistoryScreen';
-import { CALCULATED_TEXT, CALLS_UNREADABLE } from '@/presentation/components/screens/HistoryPanel';
+import { CALCULATED_TEXT, CALLS_NOT_DRAWN, CALLS_UNREADABLE } from '@/presentation/components/screens/HistoryPanel';
 import { histogram } from '@/presentation/components/screens/MoreAnalysis';
 import { DISTANCE, LTV, MARGIN_CALLS, bffError, fakeScreenClient } from './fakeScreenClient';
 
@@ -42,7 +42,7 @@ describe('Screen F, portfolio view', () => {
     await screen.findByTestId('distance-chart');
     expect(client.distanceCalls).toEqual([{ ...YEAR, asset: undefined }]);
     expect(client.drawdownCalls).toEqual([{ ...YEAR, asset: undefined }]);
-    expect(client.marginCallCalls).toEqual([{ ...YEAR, asset: undefined, loanId: undefined }]);
+    expect(client.marginCallCalls).toEqual([{ ...YEAR, asset: undefined }]);
     expect(client.ltvCalls).toEqual([]);
     expect(screen.getByText(HISTORY_NOTE)).toBeInTheDocument();
   });
@@ -63,6 +63,28 @@ describe('Screen F, portfolio view', () => {
     client.distance = [{ ...DISTANCE, lines: [DISTANCE.lines[2]] }];
     show(client);
     expect(await screen.findByTestId('nearest-loan')).toHaveTextContent('is nearest to its margin call: the price can fall 29.5%');
+  });
+
+  it('SC-DH-01c: a loan\u2019s line breaks where it has no price', async () => {
+    const client = fakeScreenClient();
+    const line = { ...DISTANCE.lines[2], gaps: [{ start: '2026-05-01T00:00:00Z', end: '2026-05-03T00:00:00Z' }] };
+    client.distance = [{ ...DISTANCE, lines: [line] }];
+    show(client);
+    await screen.findByTestId('distance-chart');
+    const paths = [...lineOf('LOAN-001').querySelectorAll('[data-calculated]')].map((p) => p.getAttribute('d'));
+    expect(paths).toHaveLength(2);
+    expect(paths.every((d) => !d!.includes('L'))).toBe(true);
+  });
+
+  it('SC-DH-01h: every loan is named, however many there are', async () => {
+    const client = fakeScreenClient();
+    client.distance = [{ ...DISTANCE, lines: Array.from({ length: 40 }, (_, i) => ({ ...DISTANCE.lines[2], loanId: `L-${i}` })) }];
+    show(client);
+    const chart = await screen.findByTestId('distance-chart');
+    const heights = [...Array(40).keys()].map((i) => Number(within(chart).getByText(`L-${i}`).getAttribute('y'))).sort((a, b) => a - b);
+    expect(heights[0]).toBeGreaterThan(0);
+    expect(heights[39]).toBeLessThan(Number(chart.getAttribute('height')));
+    heights.slice(1).forEach((y, i) => expect(y - heights[i]).toBeGreaterThanOrEqual(13.9));
   });
 
   it('SC-DH-01i: a calculated price is dashed and explained', async () => {
@@ -91,7 +113,7 @@ describe('Screen F, portfolio view', () => {
     expect(rows).toHaveLength(5);
     expect(rows[0]).toHaveTextContent('11 Dec 2026 08:00');
     expect(rows[0]).toHaveTextContent('Open, nothing received');
-    expect(rows[4]).toHaveTextContent('Needs reviewMade on loan records that were later corrected');
+    expect(rows[4]).toHaveTextContent('Cured, needs reviewMade on loan records that were later corrected');
     expect(rows[3]).toHaveTextContent('Cured8h$6,200,000$6,200,000');
   });
 
@@ -256,6 +278,23 @@ describe('Screen F, loan view', () => {
     expect(screen.getByTestId('details')).toHaveTextContent(CALCULATED_TEXT);
   });
 
+  it('a repaid loan has no price at Maintenance, and its level prices stop', async () => {
+    const client = fakeScreenClient();
+    const [first, second] = LTV.levelSteps;
+    client.ltv = [{ ...LTV, levelSteps: [first, { ...second, maintenancePrice: null, liquidationPrice: null }] }];
+    await showLoan(client);
+    expect(screen.getByTestId('details')).toHaveTextContent('Maintenance price \u2014Liquidation price \u2014');
+    expect(screen.getByTestId('loan-chart').querySelector('[data-price-level="Maintenance"]')!.getAttribute('d')).not.toContain('V');
+  });
+
+  it('SC-DH-01d: the band does not cross a time with no price', async () => {
+    const client = fakeScreenClient();
+    const days = ['06', '07', '10', '11'].map((d) => ({ ...LTV.series[5], time: `2026-09-${d}T00:00:00Z` }));
+    client.ltv = [{ ...LTV, series: days, gaps: [{ start: '2026-09-07T00:00:00Z', end: '2026-09-09T00:00:00Z' }] }];
+    await showLoan(client);
+    expect(screen.getAllByTestId('day-high-band')).toHaveLength(2);
+  });
+
   it('SC-DH-01d: the daily view has the band and marks a day that passed Maintenance', async () => {
     await showLoan();
     expect(screen.getByTestId('day-high-band')).toBeInTheDocument();
@@ -283,7 +322,7 @@ describe('Screen F, loan view', () => {
     expect(rows[0]).toHaveTextContent('corrected 20 Jun 2026 15:00');
     const calls = screen.getAllByTestId('margin-call-line');
     expect(calls.map((c) => c.dataset.review)).toEqual(['true', 'false']);
-    expect(calls[0]).toHaveTextContent('? Margin call, needs review');
+    expect(calls[0]).toHaveTextContent('? Margin call, cured, needs review');
     expect(calls[1]).toHaveTextContent('Margin call, open, nothing received');
   });
 
@@ -348,7 +387,8 @@ describe('Screen F, loan view', () => {
     client.ltv = [{ ...LTV, marginEvents: [], marginEventsAvailable: false }];
     client.marginCalls = [bffError(503, 'MARGIN_CALL_SERVICE_UNAVAILABLE')];
     await showLoan(client);
-    expect(screen.getAllByText(CALLS_UNREADABLE)).toHaveLength(2);
+    expect(screen.getByText(CALLS_NOT_DRAWN)).toBeInTheDocument();
+    expect(screen.getByText(CALLS_UNREADABLE)).toBeInTheDocument();
     expect(screen.queryByText(/No margin calls/)).not.toBeInTheDocument();
   });
 });
@@ -359,10 +399,23 @@ describe('Screen F, filters', () => {
     fireEvent.change(screen.getByLabelText('As known on'), { target: { value: '2026-12-09' } });
     expect(await screen.findByText('Showing the records as known on 09 Dec 2026')).toBeInTheDocument();
     expect(client.ltvCalls.at(-1)?.knownAt).toBe('2026-12-09T23:59:59Z');
+    expect(screen.getByText(/Figures at the last price shown/)).toBeInTheDocument();
+    expect(screen.queryByText('Price now / at Maintenance')).not.toBeInTheDocument();
     expect(client.marginCallCalls.at(-1)?.knownAt).toBe('2026-12-09T23:59:59Z');
     fireEvent.click(screen.getByRole('button', { name: 'Show latest' }));
     await waitFor(() => expect(screen.queryByText(/as known on 09/)).not.toBeInTheDocument());
     expect(client.ltvCalls.at(-1)?.knownAt).toBeUndefined();
+  });
+
+  it('a loan is asked for by its id alone, whatever the Asset filter says', async () => {
+    const client = show();
+    await screen.findByTestId('distance-chart');
+    fireEvent.change(screen.getByLabelText('Asset'), { target: { value: 'BTC' } });
+    expect(within(screen.getByLabelText('Loan')).getAllByRole('option')).toHaveLength(1);
+    await waitFor(() => expect(within(screen.getByLabelText('Loan')).getAllByRole('option')).toHaveLength(5));
+    fireEvent.click(screen.getByRole('button', { name: 'LOAN-001' }));
+    await screen.findByTestId('loan-title');
+    expect(client.marginCallCalls.at(-1)).toEqual({ ...YEAR, loanId: 'LOAN-001' });
   });
 
   it('SC-DH-01f: the banner stays when nothing was known then', async () => {
@@ -398,7 +451,7 @@ describe('Screen F, filters', () => {
     expect(screen.getByText('Price now / at Maintenance')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-12-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(await screen.findByText(/Figures at the end of the chosen period/)).toBeInTheDocument();
+    expect(await screen.findByText(/Figures at the last price shown/)).toBeInTheDocument();
     expect(screen.queryByText('Price now / at Maintenance')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to Portfolio' }));
     expect(await screen.findByText('Distance at end')).toBeInTheDocument();
@@ -461,6 +514,33 @@ describe('Screen F, data state and failures', () => {
     expect(screen.getByTestId('distance-chart')).toBeInTheDocument();
     await act(async () => jest.advanceTimersByTimeAsync(ASK_AGAIN_MS));
     expect(screen.queryByText(/Trying again/)).not.toBeInTheDocument();
+  });
+
+  it('SC-DH-01j: one failed request does not end the wait for prices', async () => {
+    jest.useFakeTimers();
+    const client = fakeScreenClient();
+    client.distance = [{ ...DISTANCE, historyStatus: 'LOADING' }, bffError(500, 'INTERNAL'), DISTANCE];
+    show(client);
+    await act(async () => jest.advanceTimersByTimeAsync(ASK_AGAIN_MS));
+    expect(screen.getByText('Data Load Error')).toBeInTheDocument();
+    await act(async () => jest.advanceTimersByTimeAsync(ASK_AGAIN_MS));
+    expect(client.distanceCalls).toHaveLength(3);
+    expect(screen.queryByText('Data Load Error')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['are not there yet', 'DEPENDENCY_UNAVAILABLE', 2],
+    ['cannot be read', 'INTERNAL', 1],
+  ])('SC-DH-18: the distances show when the drawdown figures %s', async (_, error, requests) => {
+    jest.useFakeTimers();
+    const client = fakeScreenClient();
+    client.drawdowns = [bffError(503, error)];
+    show(client);
+    await act(async () => jest.advanceTimersByTimeAsync(0));
+    expect(screen.getByTestId('distance-chart')).toBeInTheDocument();
+    expect(screen.getAllByTestId('loan-row')[2]).toHaveTextContent('70.0%Not known2');
+    await act(async () => jest.advanceTimersByTimeAsync(ASK_AGAIN_MS));
+    expect(client.drawdownCalls).toHaveLength(requests);
   });
 
   it('stops asking when the screen closes', async () => {

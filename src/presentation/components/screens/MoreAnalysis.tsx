@@ -24,6 +24,7 @@ export function histogram(bins: readonly DrawdownBin[]): { label: string; count:
 
 export interface MoreAnalysisProps {
   readonly drawdowns: DrawdownAnalysis | null;
+  readonly drawdownsFailed: boolean;
   readonly calls: MarginCallHistory | null;
   readonly onOpen: (loanId: string) => void;
 }
@@ -77,8 +78,9 @@ function DrawdownTable({ drawdowns, onOpen }: { drawdowns: DrawdownAnalysis; onO
   );
 }
 
-export function MoreAnalysis({ drawdowns, calls, onOpen }: MoreAnalysisProps) {
+export function MoreAnalysis({ drawdowns, drawdownsFailed, calls, onOpen }: MoreAnalysisProps) {
   const [open, setOpen] = useState(false);
+  const none = drawdownsFailed ? 'Drawdown figures cannot be read. Try Refresh.' : 'No data matches the selected filters';
   const empty = drawdowns === null || drawdowns.loans.length === 0;
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -89,14 +91,14 @@ export function MoreAnalysis({ drawdowns, calls, onOpen }: MoreAnalysisProps) {
         <div className="space-y-4 mt-3">
           <div className="grid md:grid-cols-2 gap-4">
             <HistoryPanel title="Drawdown analysis">
-              {empty ? <p>No data matches the selected filters</p> : <DrawdownTable drawdowns={drawdowns} onOpen={onOpen} />}
+              {empty ? <p>{none}</p> : <DrawdownTable drawdowns={drawdowns} onOpen={onOpen} />}
               {drawdowns !== null && drawdowns.loansWithoutPrice.length > 0 && (
                 <p className="mt-2 text-xs text-warning">No price, so not included: {drawdowns.loansWithoutPrice.join(', ')}</p>
               )}
             </HistoryPanel>
             <HistoryPanel title="Drawdown frequency">
               {empty ? (
-                <p>No data matches the selected filters</p>
+                <p>{none}</p>
               ) : (
                 <>
                   <p className="mb-2 text-text-secondary">

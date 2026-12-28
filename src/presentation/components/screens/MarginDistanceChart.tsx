@@ -24,8 +24,8 @@ import { useWidth } from './useWidth';
 const LEFT = 56;
 const RIGHT = 104;
 const TOP = 12;
-const BOTTOM = 372;
-const HEIGHT = BOTTOM + 28;
+const LABEL_GAP = 14;
+const LEAST_HEIGHT = 360;
 const GREY = '#a8b2bc';
 const ZERO = '#ff6b76';
 
@@ -45,16 +45,20 @@ export function MarginDistanceChart({ lines, domain, onOpen }: MarginDistanceCha
     .map((line) => ({
       line,
       points: line.points.map((p) => ({ time: Date.parse(p.time), value: p.distancePct, calculated: p.calculated })),
+      gaps: line.gaps.map((g) => ({ start: Date.parse(g.start), end: Date.parse(g.end) })),
     }));
+  const running = drawn.filter((d) => d.line.closedAt === null);
+  // Tall enough to name every loan, however many there are.
+  const bottom = TOP + Math.max(LEAST_HEIGHT, running.length * LABEL_GAP);
+  const height = bottom + 28;
   // Zero is always in view, with room below it for its label.
   const [low, high] = paddedDomain([0, ...drawn.flatMap((d) => d.points.map((p) => p.value))]);
-  const y: Scale = { domain: [Math.min(low, -(high - low) * 0.08), high], range: [BOTTOM, TOP] };
+  const y: Scale = { domain: [Math.min(low, -(high - low) * 0.08), high], range: [bottom, TOP] };
   const zero = place(y, 0);
   const nearest = nearestLoan(lines)?.loanId ?? null;
 
   const colourOf = (loanId: string) => (loanId === hovered ? '#4ecdc4' : loanId === nearest ? '#e8ecf0' : '#8a94a0');
-  const running = drawn.filter((d) => d.line.closedAt === null);
-  const heights = spreadLabels(running.map((d) => place(y, d.points[d.points.length - 1].value)), 14, TOP, BOTTOM);
+  const heights = spreadLabels(running.map((d) => place(y, d.points[d.points.length - 1].value)), LABEL_GAP, TOP, bottom);
   const labelOf = new Map(running.map((d, i) => [d.line.loanId, heights[i]]));
   // The highlighted loans are drawn last, so that no grey line covers them.
   const rank = (loanId: string) => (loanId === hovered ? 2 : loanId === nearest ? 1 : 0);
@@ -62,10 +66,10 @@ export function MarginDistanceChart({ lines, domain, onOpen }: MarginDistanceCha
 
   return (
     <div ref={box} className="w-full overflow-hidden">
-      <svg width={width} height={HEIGHT} fontSize={11} fill={GREY} data-testid="distance-chart" role="group" aria-label="Distance to margin call, one line per loan">
-        <rect x={LEFT} y={zero} width={right - LEFT} height={Math.max(0, BOTTOM - zero)} fill={ZERO} fillOpacity={0.1} />
+      <svg width={width} height={height} fontSize={11} fill={GREY} data-testid="distance-chart" role="group" aria-label="Distance to margin call, one line per loan">
+        <rect x={LEFT} y={zero} width={right - LEFT} height={Math.max(0, bottom - zero)} fill={ZERO} fillOpacity={0.1} />
         {timeTicks(domain, Math.max(2, Math.floor((right - LEFT) / 110))).map((t) => (
-          <text key={t.time} x={place(x, t.time)} y={HEIGHT - 8} textAnchor="middle">
+          <text key={t.time} x={place(x, t.time)} y={height - 8} textAnchor="middle">
             {t.label}
           </text>
         ))}
@@ -77,7 +81,7 @@ export function MarginDistanceChart({ lines, domain, onOpen }: MarginDistanceCha
               <text x={LEFT - 8} y={place(y, v) + 4} textAnchor="end">{`${v}%`}</text>
             </g>
           ))}
-        {ordered.map(({ line, points }) => {
+        {ordered.map(({ line, points, gaps }) => {
           const { loanId } = line;
           const colour = colourOf(loanId);
           const last = points[points.length - 1];
@@ -96,7 +100,7 @@ export function MarginDistanceChart({ lines, domain, onOpen }: MarginDistanceCha
               onClick={() => onOpen(loanId)}
             >
               <title>{`${loanId} ${line.borrower}`}</title>
-              {lineSegments(points).map((segment, i) => (
+              {lineSegments(points, gaps).map((segment, i) => (
                 <g key={i} fill="none">
                   <path
                     d={linePath(segment.points, x, y)}
