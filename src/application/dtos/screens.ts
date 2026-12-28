@@ -1,6 +1,6 @@
 /**
  * Screen A and F read models, as the BFF serves them (TSE app_portfolio_securedness_bff_spec.md v0.4.0,
- * app_drawdown_ltv_history_bff_spec.md v0.4.0, MVP rules app_mvp_bff_endpoints.md v0.2.0 section 7). The Risk State
+ * app_drawdown_ltv_history_bff_spec.md v0.8.0, MVP rules app_mvp_bff_endpoints.md v0.3.4 section 7). The Risk State
  * follows the Loan Risk State Standard v0.1.0: the BFF derives it; the app only shows it.
  *
  * Money, prices and quantities arrive as decimal strings and stay strings; ratios and percentages arrive as numbers.
@@ -123,19 +123,36 @@ export interface ConcentrationAnalysis {
   readonly policyLimitPct: number | null;
 }
 
+/** READY, or LOADING while older prices are still being read: ask again for the rest. */
+export type HistoryStatus = 'READY' | 'LOADING';
+export type HistoryInterval = '1h' | '1d';
+
 export interface LtvQuery {
-  readonly loanId?: string;
-  readonly asset?: CollateralAsset;
+  readonly loanId: string;
   readonly startDate: string;
   readonly endDate: string;
-  readonly includeRegimeOverlay?: boolean;
+  /** Show the records as they were at this time; now when unset. */
+  readonly knownAt?: string;
 }
 
 export interface LtvPoint {
-  readonly date: string;
+  readonly time: string;
+  readonly point: 'REGULAR' | 'BEFORE_EVENT' | 'AFTER_EVENT';
   readonly ltv: number;
-  readonly collateralValue: DecimalString;
+  readonly collateralPrice: DecimalString;
+  readonly collateralQuantity: DecimalString;
   readonly loanBalance: DecimalString;
+  /** No provider had a price; this one is calculated. */
+  readonly calculated: boolean;
+  /** The price fall, in percent, that takes the loan to its margin call; negative once past it. */
+  readonly distancePct: number;
+  readonly dayHighLtv: number | null;
+  readonly dayHighTime: string | null;
+}
+
+export interface TimePeriod {
+  readonly start: string;
+  readonly end: string;
 }
 
 export interface RegimePeriod {
@@ -145,21 +162,88 @@ export interface RegimePeriod {
 }
 
 export interface MarginLevelSet {
+  readonly refundLtv: number | null;
   readonly initialLtv: number;
   readonly maintenanceMarginLtv: number;
   readonly liquidationTriggerLtv: number;
 }
 
+/** The levels in force from `from` until the next step, and the collateral prices that reach them. */
+export interface LevelStep extends MarginLevelSet {
+  readonly from: string;
+  /** Null once the balance is zero: no price reaches a level then. */
+  readonly maintenancePrice: DecimalString | null;
+  readonly liquidationPrice: DecimalString | null;
+}
+
+export interface EventEffect {
+  readonly effectiveAt: string;
+  readonly quantityChange: DecimalString | null;
+  readonly balanceChange: DecimalString | null;
+  readonly termSheetVersion: string | null;
+}
+
+export interface LoanEventMarker extends EventEffect {
+  readonly eventId: string;
+  readonly eventType: string;
+  readonly recordedAt: string;
+  readonly corrected: boolean;
+  readonly correctedAt: string | null;
+  readonly firstRecorded: EventEffect | null;
+}
+
 export interface LtvTimeSeries {
-  readonly loanId: string | null;
+  readonly loanId: string;
   readonly asset: string;
-  readonly startDate: string;
-  readonly endDate: string;
   readonly lastSnapshotTimestamp: string | null;
-  readonly marginLevels: MarginLevelSet;
+  readonly closedAt: string | null;
+  readonly interval: HistoryInterval;
+  readonly ltvBalanceBasis: string;
+  readonly levelSteps: readonly LevelStep[];
   readonly series: readonly LtvPoint[];
+  readonly loanEvents: readonly LoanEventMarker[];
+  readonly historyStatus: HistoryStatus;
+  readonly firstAvailable: string | null;
+  readonly gaps: readonly TimePeriod[];
+  readonly calculatedPeriods: readonly TimePeriod[];
   readonly regimePeriods: readonly RegimePeriod[];
   readonly marginEvents: readonly MarginEventMarker[];
+  /** False when the margin call records could not be read: no markers then means nothing. */
+  readonly marginEventsAvailable: boolean;
+}
+
+export interface MarginDistanceQuery {
+  readonly asset?: CollateralAsset;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly knownAt?: string;
+}
+
+export interface DistancePoint {
+  readonly time: string;
+  /** The price fall, in percent, that takes the loan to its margin call; negative once past it. */
+  readonly distancePct: number;
+  readonly calculated: boolean;
+}
+
+export interface MarginDistanceLine {
+  readonly loanId: string;
+  readonly borrower: string;
+  readonly asset: string;
+  readonly closedAt: string | null;
+  readonly latestDistancePct: number | null;
+  readonly latestLtv: number | null;
+  readonly maintenanceMarginLtv: number | null;
+  readonly points: readonly DistancePoint[];
+  /** Periods of the loan's life with no price at all: the line breaks there. */
+  readonly gaps: readonly TimePeriod[];
+}
+
+export interface MarginDistanceSeries {
+  readonly interval: HistoryInterval;
+  readonly historyStatus: HistoryStatus;
+  /** Loans with no price first, then the nearest to a margin call; closed loans last. */
+  readonly lines: readonly MarginDistanceLine[];
 }
 
 /**
@@ -175,8 +259,11 @@ export type MarginCallOutcome =
   | 'CLEARED_BY_EXCEPTION';
 
 export interface MarginEventMarker {
-  readonly date: string;
+  readonly time: string;
+  readonly callId: string;
   readonly loanId: string;
+  /** A later correction changed what the call was based on. The call stays as issued. */
+  readonly needsReview: boolean;
   readonly triggerLtv: number;
   readonly outcome: MarginCallOutcome;
 }
@@ -187,6 +274,7 @@ export interface MarginCallQuery {
   readonly endDate: string;
   readonly loanId?: string;
   readonly outcomes?: readonly MarginCallOutcome[];
+  readonly knownAt?: string;
 }
 
 export interface MarginCallSummary {
@@ -217,6 +305,7 @@ export interface MarginCallDetail {
   readonly closedAt: string | null;
   readonly outcome: MarginCallOutcome;
   readonly regimeAtCall: string;
+  readonly needsReview: boolean;
 }
 
 export interface CureTimeBin {
@@ -250,6 +339,7 @@ export interface DrawdownQuery {
   readonly startDate: string;
   readonly endDate: string;
   readonly borrowerId?: string;
+  readonly knownAt?: string;
 }
 
 export interface LoanDrawdown {
@@ -274,6 +364,8 @@ export interface DrawdownAnalysis {
   readonly periodEnd: string;
   readonly loanCount: number;
   readonly loans: readonly LoanDrawdown[];
+  readonly loansWithoutPrice: readonly string[];
+  readonly historyStatus: HistoryStatus;
   readonly frequency: readonly DrawdownBin[];
   readonly predicted: readonly DrawdownBin[];
 }

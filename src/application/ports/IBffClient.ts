@@ -9,6 +9,8 @@ import type {
   DrawdownQuery,
   LtvQuery,
   LtvTimeSeries,
+  MarginDistanceQuery,
+  MarginDistanceSeries,
   MarginCallHistory,
   MarginCallQuery,
   PortfolioSecuredness,
@@ -96,6 +98,8 @@ export interface IBffClient extends ILtvLimitsClient, IMarketPricesClient {
   getConcentration(signal?: AbortSignal): Promise<ConcentrationAnalysis>;
   /** Screen F: GET /history/ltv (GetLtvTimeSeries). */
   getLtvTimeSeries(query: LtvQuery, signal?: AbortSignal): Promise<LtvTimeSeries>;
+  /** Screen F: GET /history/margin-distance (GetMarginDistanceSeries). */
+  getMarginDistanceSeries(query: MarginDistanceQuery, signal?: AbortSignal): Promise<MarginDistanceSeries>;
   /** Screen F: GET /history/drawdown (GetDrawdownAnalysis). */
   getDrawdownAnalysis(query: DrawdownQuery, signal?: AbortSignal): Promise<DrawdownAnalysis>;
   /** Screen F: GET /history/margin-calls (GetMarginCallHistory). */

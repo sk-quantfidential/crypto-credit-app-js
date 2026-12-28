@@ -1,55 +1,37 @@
 'use client';
 
 /**
- * Screen F Panels 3 and 4: margin call history and collateral top-up behaviour (TSE
- * app_drawdown_ltv_history_screen_spec.md v0.4.1 SC-DH-05 to 08; BFF spec v0.5.0 GetMarginCallHistory). The calls are
- * the Margin Monitor's records; in the MVP they are a TEMPORARY demo history, reported in the Security Context panel.
+ * Screen F Panels 3 and 4: margin call statistics and collateral top-up behaviour, in More analysis (TSE
+ * app_drawdown_ltv_history_screen_spec.md v0.6.0 SC-DH-05 to 08; BFF spec v0.8.0 GetMarginCallHistory). The calls are
+ * the Margin Monitor's records.
  */
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { CollateralAsset, MarginCallHistory } from '@/application/dtos/screens';
-import { BffError, type IBffClient } from '@/application/ports/IBffClient';
+import type { MarginCallHistory } from '@/application/dtos/screens';
 import { formatPct, formatUsd } from '@/application/screens/presentation';
 import {
   OUTCOME_STYLE,
   SEGMENT_LABEL,
+  callStyle,
   cureAxisMax,
   cureHistogram,
   formatCureHours,
   rateLines,
   timelinePosition,
 } from '@/application/screens/marginCalls';
-
-export interface MarginCallScope {
-  readonly startDate: string;
-  readonly endDate: string;
-  readonly asset: CollateralAsset | null;
-  readonly loanId: string | null;
-}
+import { CALLS_UNREADABLE, HistoryPanel } from './HistoryPanel';
 
 export interface MarginCallPanelsProps {
-  readonly client: IBffClient;
-  readonly scope: MarginCallScope;
-  readonly reload: number;
-}
-
-type State = { kind: 'loading' } | { kind: 'loaded'; history: MarginCallHistory } | { kind: 'unavailable' };
-
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section aria-label={title} className="bg-background-secondary border border-border rounded p-4">
-      <h2 className="text-sm uppercase tracking-wide text-text-secondary mb-3">{title}</h2>
-      {children}
-    </section>
-  );
+  /** Null when the margin call records could not be read. */
+  readonly history: MarginCallHistory | null;
 }
 
 function Timeline({ history }: { history: MarginCallHistory }) {
   return (
     <div className="relative h-10 border-b border-border my-3" data-testid="margin-call-timeline">
       {history.calls.map((c) => {
-        const style = OUTCOME_STYLE[c.outcome];
+        const style = callStyle(c);
         const left = timelinePosition(c.callDate, history.periodStart, history.periodEnd) * 100;
         const tip =
           `${c.loanId}, trigger LTV ${formatPct(c.triggerLtv)}, cure time ${formatCureHours(c.cureTimeHours)}, ` +
@@ -66,7 +48,7 @@ function Timeline({ history }: { history: MarginCallHistory }) {
             className="absolute bottom-0 w-3 h-3 rounded-full -translate-x-1/2 border-2"
             style={{
               left: `${left}%`,
-              borderColor: c.outcome === 'DEFAULT' ? '#e8ecf0' : style.colour,
+              borderColor: style.colour,
               backgroundColor: style.hollow ? undefined : style.colour,
             }}
           />
@@ -76,54 +58,26 @@ function Timeline({ history }: { history: MarginCallHistory }) {
   );
 }
 
-export function MarginCallPanels({ client, scope, reload }: MarginCallPanelsProps) {
-  const [state, setState] = useState<State>({ kind: 'loading' });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    client
-      .getMarginCallHistory(
-        {
-          startDate: scope.startDate,
-          endDate: scope.endDate,
-          asset: scope.asset ?? undefined,
-          loanId: scope.loanId ?? undefined,
-        },
-        controller.signal,
-      )
-      .then((history) => {
-        if (!controller.signal.aborted) setState({ kind: 'loaded', history });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (error instanceof BffError && error.unauthenticated) return;
-        setState({ kind: 'unavailable' });
-      });
-    return () => controller.abort();
-  }, [client, scope.startDate, scope.endDate, scope.asset, scope.loanId, reload]);
-
-  if (state.kind !== 'loaded') {
-    const text =
-      state.kind === 'loading' ? `Loading margin calls${'\u2026'}` : 'Margin call history unavailable. Try Refresh.';
+export function MarginCallPanels({ history }: MarginCallPanelsProps) {
+  if (history === null) {
     return (
       <div className="grid md:grid-cols-2 gap-4">
-        <Panel title="Margin call history">
-          <p role={state.kind === 'unavailable' ? 'status' : undefined}>{text}</p>
-        </Panel>
-        <Panel title="Collateral top-up behaviour">
-          <p>{text}</p>
-        </Panel>
+        <HistoryPanel title="Margin call statistics">
+          <p>{CALLS_UNREADABLE}</p>
+        </HistoryPanel>
+        <HistoryPanel title="Collateral top-up behaviour">
+          <p>{CALLS_UNREADABLE}</p>
+        </HistoryPanel>
       </div>
     );
   }
 
-  const { history } = state;
   const { summary } = history;
   const deadline = summary.policyCureDeadlineHours;
   const median = summary.medianCureTimeHours;
   return (
     <div className="grid md:grid-cols-2 gap-4">
-      <Panel title="Margin call history">
+      <HistoryPanel title="Margin call statistics">
         {history.totalCalls === 0 ? (
           <p>No margin calls in the selected period</p>
         ) : (
@@ -135,7 +89,7 @@ export function MarginCallPanels({ client, scope, reload }: MarginCallPanelsProp
             <Timeline history={history} />
             <ul className="flex flex-wrap gap-3 text-xs mb-3" aria-label="Outcome legend">
               {Object.entries(OUTCOME_STYLE).map(([outcome, style]) => (
-                <li key={outcome} style={{ color: outcome === 'DEFAULT' ? '#e8ecf0' : style.colour }}>
+                <li key={outcome} style={{ color: style.colour }}>
                   {style.icon} {style.label}
                 </li>
               ))}
@@ -188,8 +142,8 @@ export function MarginCallPanels({ client, scope, reload }: MarginCallPanelsProp
             </p>
           </>
         )}
-      </Panel>
-      <Panel title="Collateral top-up behaviour">
+      </HistoryPanel>
+      <HistoryPanel title="Collateral top-up behaviour">
         {history.borrowerSegments.length === 0 ? (
           <p>No borrower behaviour in the selected period</p>
         ) : (
@@ -214,7 +168,7 @@ export function MarginCallPanels({ client, scope, reload }: MarginCallPanelsProp
             </tbody>
           </table>
         )}
-      </Panel>
+      </HistoryPanel>
     </div>
   );
 }
