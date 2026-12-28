@@ -18,21 +18,15 @@ export interface ArrangeNavigationProps {
   readonly onClose: () => void;
 }
 
-const SMALL_BUTTON = 'px-2 py-1 rounded border border-border hover:text-primary disabled:opacity-30';
+const SMALL_BUTTON = 'px-2 py-1 rounded border border-border hover:text-primary aria-disabled:opacity-30';
 
-/** Shell spec S5 "Arrange the navigation". Changes apply at once. */
+/** Shell spec S5 "Arrange the navigation". Changes apply at once, so the panel sits clear of the navigation. */
 export function ArrangeNavigation({ screens, layout, onChange, onClose }: ArrangeNavigationProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const ordered = orderedScreens(screens, layout);
 
-  // Focus moves in on opening, and back to the control that opened the panel on closing.
-  useEffect(() => {
-    const opener = document.activeElement;
-    closeRef.current?.focus();
-    return () => {
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, []);
+  // Focus moves in on opening. The shell puts it back on closing.
+  useEffect(() => closeRef.current?.focus(), []);
 
   return (
     <div
@@ -41,7 +35,7 @@ export function ArrangeNavigation({ screens, layout, onChange, onClose }: Arrang
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
-      className="fixed top-20 left-4 w-96 max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-y-auto z-50 bg-background-secondary border border-border-light rounded p-4 font-mono text-sm text-text-primary space-y-4 shadow-2xl"
+      className="fixed bottom-4 left-4 md:bottom-auto md:top-20 md:left-60 w-96 max-w-[calc(100vw-2rem)] max-h-[60vh] md:max-h-[80vh] overflow-y-auto z-50 bg-background-secondary border border-border-light rounded p-4 font-mono text-sm text-text-primary space-y-4 shadow-2xl"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-base">Arrange navigation</h2>
@@ -80,7 +74,7 @@ export function ArrangeNavigation({ screens, layout, onChange, onClose }: Arrang
               <button
                 type="button"
                 aria-label={`Move ${s.navLabel} up`}
-                disabled={index === 0}
+                aria-disabled={index === 0} // not `disabled`, which would drop keyboard focus
                 onClick={() => onChange(moveScreen(screens, layout, s.screenId, 'UP'))}
                 className={SMALL_BUTTON}
               >
@@ -89,7 +83,7 @@ export function ArrangeNavigation({ screens, layout, onChange, onClose }: Arrang
               <button
                 type="button"
                 aria-label={`Move ${s.navLabel} down`}
-                disabled={index === ordered.length - 1}
+                aria-disabled={index === ordered.length - 1}
                 onClick={() => onChange(moveScreen(screens, layout, s.screenId, 'DOWN'))}
                 className={SMALL_BUTTON}
               >

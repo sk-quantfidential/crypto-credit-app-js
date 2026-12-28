@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Application shell (GUI-02; TSE specs/apps/shared/app_shell_screen_spec.md v0.2.0).
+ * Application shell (GUI-02; TSE specs/apps/shared/app_shell_screen_spec.md v0.2.1).
  * Decides, for every route, whether its content may render at all.
  */
 
 import { usePathname } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_LAYOUT, listedScreens } from '@/application/shell/navigationLayout';
 import { isPublicPath, screenForPath, securityContextScreenId, visibleScreens } from '@/application/shell/screenRegister';
 import { clearRetiredBrowserStorage } from '@/infrastructure/persistence/retiredBrowserStorage';
@@ -32,6 +32,7 @@ export function AppShell({ children, pathname: pathnameOverride }: AppShellProps
   const [arranging, setArranging] = useState(false);
   // In memory only (SC-SH-14). The shell stays mounted across routes, so the layout lasts until a reload.
   const [layout, setLayout] = useState(DEFAULT_LAYOUT);
+  const arrangeControl = useRef<HTMLButtonElement>(null);
   const isPublic = isPublicPath(pathname);
 
   useEffect(() => clearRetiredBrowserStorage(), []); // SC-SH-15
@@ -47,6 +48,7 @@ export function AppShell({ children, pathname: pathnameOverride }: AppShellProps
   if (status === 'ended') {
     return <SessionEnded onSignIn={() => signIn(pathname)} />;
   }
+  if (status === 'leaving') return null; // SC-SH-05
   if (status === 'anonymous') {
     return isPublic ? <>{children}</> : null;
   }
@@ -66,6 +68,7 @@ export function AppShell({ children, pathname: pathnameOverride }: AppShellProps
       collapsed={layout.collapsed}
       onToggleCollapsed={() => setLayout({ ...layout, collapsed: !layout.collapsed })}
       onArrange={() => setArranging(true)}
+      arrangeRef={arrangeControl}
     />
   );
   const atTop = layout.position === 'TOP';
@@ -83,7 +86,11 @@ export function AppShell({ children, pathname: pathnameOverride }: AppShellProps
           screens={permitted}
           layout={layout}
           onChange={setLayout}
-          onClose={() => setArranging(false)}
+          onClose={() => {
+            setArranging(false);
+            // The control may have moved with the navigation since the panel opened, so ask for the current one.
+            arrangeControl.current?.focus();
+          }}
         />
       )}
       {panelOpen && (

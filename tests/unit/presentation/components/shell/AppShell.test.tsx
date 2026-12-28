@@ -1,5 +1,6 @@
 /**
- * App shell scenarios SC-SH-01 to SC-SH-15 (TSE specs/apps/shared/app_shell_screen_spec.md v0.2.0).
+ * App shell scenarios (TSE specs/apps/shared/app_shell_screen_spec.md v0.2.1). SC-SH-06 and SC-SH-07 are in
+ * tests/unit/app.
  */
 
 import React from 'react';
@@ -70,7 +71,11 @@ interface Fake {
   unauthenticated: () => void;
 }
 
-function fakeClient(session: SessionSummary | null, environment: Environment = 'DEVELOPMENT'): Fake {
+function fakeClient(
+  session: SessionSummary | null,
+  environment: Environment = 'DEVELOPMENT',
+  endSessionUrl: string | null = null,
+): Fake {
   const fake: Fake = { calls: [], unauthenticated: () => undefined, client: undefined as unknown as IBffClient };
   fake.client = {
     ...unusedLtvLimitsClient(),
@@ -84,7 +89,7 @@ function fakeClient(session: SessionSummary | null, environment: Environment = '
     },
     logout: async (csrf: string) => {
       fake.calls.push(`logout:${csrf}`);
-      return null;
+      return endSessionUrl;
     },
     streamCollateralValuations: () => ({ close: () => undefined }),
     getPortfolioSecuredness: async () => {
@@ -176,11 +181,23 @@ describe('app shell', () => {
     const fake = fakeClient(sessionWith(['risk.read']));
     const navigate = renderShell(fake);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/signed-out'));
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(screen.queryByText('screen content')).toBeNull();
+    expect(navigate.mock.calls).toEqual([['/signed-out']]);
     expect(fake.calls).toContain('logout:csrf-1');
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
     expect(document.cookie).toBe('');
+  });
+
+  it('SC-SH-05: sign-out leaves for the identity provider when it gives an address, and nowhere else', async () => {
+    mockPath = '/margin';
+    const endSessionUrl = 'https://idp.example/logout';
+    const navigate = renderShell(fakeClient(sessionWith(['risk.read']), 'DEVELOPMENT', endSessionUrl));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(screen.queryByText('screen content')).toBeNull();
+    expect(navigate.mock.calls).toEqual([[endSessionUrl]]);
   });
 
   it.each(['/portfolio', '/history', '/margin', '/unknown'])(
@@ -257,8 +274,14 @@ describe('app shell', () => {
       fireEvent.click(dialog.getByRole('radio', { name: 'Top' }));
       fireEvent.click(dialog.getByRole('checkbox', { name: 'Drawdown' }));
       expect(labels()).toEqual(['Portfolio Overview', 'LTV Limits & Exceptions']);
+      fireEvent.click(dialog.getByRole('button', { name: 'Move LTV Limits & Exceptions up' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Move LTV Limits & Exceptions up' }));
+      expect(labels()).toEqual(['LTV Limits & Exceptions', 'Portfolio Overview']);
+      fireEvent.click(dialog.getByRole('radio', { name: 'Left' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
       fireEvent.click(dialog.getByRole('button', { name: 'Reset' }));
       expect(nav()).toHaveAttribute('data-position', 'LEFT');
+      expect(screen.getByRole('button', { name: 'Collapse navigation' })).toBeInTheDocument();
       expect(labels()).toEqual(['Portfolio Overview', 'Drawdown', 'LTV Limits & Exceptions']);
       expect(window.localStorage.length).toBe(0);
       expect(window.sessionStorage.length).toBe(0);
@@ -272,6 +295,38 @@ describe('app shell', () => {
       fireEvent.keyDown(screen.getByRole('dialog', { name: 'Arrange navigation' }), { key: 'Escape' });
       expect(screen.queryByRole('dialog', { name: 'Arrange navigation' })).toBeNull();
       expect(control).toHaveFocus();
+    });
+
+    it('keeps focus on the button that moves a screen to either end, so the keyboard keeps working', async () => {
+      renderShell(fakeClient(sessionWith(roles)));
+      const dialog = within(await arrange());
+      const up = dialog.getByRole('button', { name: 'Move Drawdown up' });
+      up.focus();
+      fireEvent.click(up);
+      expect(labels()[0]).toBe('Drawdown');
+      expect(up).toHaveFocus();
+      expect(up).toBeEnabled(); // a disabled button loses focus in a browser
+      expect(up).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(up);
+      expect(labels()[0]).toBe('Drawdown');
+    });
+
+    it('returns focus to the Arrange control after the navigation has moved', async () => {
+      renderShell(fakeClient(sessionWith(roles)));
+      const dialog = within(await arrange());
+      fireEvent.click(dialog.getByRole('radio', { name: 'Top' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      expect(screen.getByRole('button', { name: 'Arrange navigation' })).toHaveFocus();
+    });
+
+    it('S7: is a wrapping row with full labels below 768 px, even when collapsed', async () => {
+      // jsdom has no layout, so this checks the classes that make it so.
+      renderShell(fakeClient(sessionWith(roles)));
+      fireEvent.click(await screen.findByRole('button', { name: 'Collapse navigation' }));
+      const row = nav().firstElementChild;
+      expect(row).toHaveClass('flex-row', 'flex-wrap', 'md:flex-col');
+      expect(within(nav()).getByText('Drawdown')).toHaveClass('md:hidden');
+      expect(within(nav()).getByText('DD')).toHaveClass('hidden', 'md:inline');
     });
 
     it('SC-SH-15: loading the app clears the old proof-of-concept entries', async () => {

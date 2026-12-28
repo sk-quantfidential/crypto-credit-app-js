@@ -30,15 +30,18 @@ built.
 - `src/app/not-found.tsx`: a page for addresses that no longer exist.
 - Removed: `src/app/demo/` and all code reachable only from it (in-browser risk models, made-up prices, Coinbase
   import, CSV export, browser storage repository), with the tests of that code.
-- `CLAUDE.md`, `README.md`: rewritten, because they described the removed demo.
+- `SessionProvider.tsx`: sign-out now reaches the signed-out page or the identity provider. Before, on `main` too, the
+  shell started a new sign-in at the same moment and cancelled it.
+- `CLAUDE.md`, `README.md`, `AGENTS.md`: rewritten, because they described the removed demo. `INSTRUCTIONS.md`,
+  `PROJECT_SUMMARY.md` and `docs/ANALYSIS.md` described nothing else and are deleted.
 
 ## Quality Assurance
 
 - `npm run type-check`: clean. `npm run lint`: 0 errors, 15 warnings.
-- `npm test`: 192 tests in 16 suites passed. The count falls because the removed code's tests went with it.
+- `npm test`: 199 tests in 17 suites passed. The count falls because the removed code's tests went with it.
 - `npm run build`: succeeded.
 - Production build in Chromium against the BFF with its stand-in data: left, top, collapsed and narrow layouts, Arrange,
-  Reset, the Drawdown link, and "Page not found" for `/demo/scenarios`.
+  Reset, keyboard focus, sign-out, the Drawdown link, and "Page not found" for `/demo/scenarios`.
 
 ## Security Considerations
 
@@ -57,4 +60,4 @@ Revert the squash commit. Demo data already deleted from a browser does not come
 - The layout lasts until the page is reloaded. Saving it needs the per-user preferences store (backlog item
   `save-navigation-layout`).
 - The specs (trading-system-ecosystem-specs #27) and backlog (crypto-credit-project-plan #27) are merged.
-- `PROJECT_SUMMARY.md`, `INSTRUCTIONS.md`, `docs/ANALYSIS.md` and `TODO.md` still describe the old demo.
+- `TODO.md` still mentions the old demo as history.
