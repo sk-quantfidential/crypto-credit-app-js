@@ -7,6 +7,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { IBffClient, SecurityContext } from '@/application/ports/IBffClient';
+import { fakeMarketPrices } from '../screens/fakeMarketPricesClient';
 import { unusedLtvLimitsClient } from '../screens/fakeLtvLimitsClient';
 import type { Environment } from '@/application/shell/screenRegister';
 import type { SessionSummary } from '@/application/shell/session';
@@ -91,7 +92,7 @@ function fakeClient(
       fake.calls.push(`logout:${csrf}`);
       return endSessionUrl;
     },
-    streamCollateralValuations: () => ({ close: () => undefined }),
+    ...fakeMarketPrices(),
     getPortfolioSecuredness: async () => {
       throw new Error('not used');
     },

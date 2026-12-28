@@ -25,6 +25,7 @@ import {
   type RiskState,
   type SortColumn,
 } from '@/application/dtos/screens';
+import type { PriceFrame } from '@/application/dtos/marketPrices';
 import { BffError, type IBffClient } from '@/application/ports/IBffClient';
 import {
   CHANGE_ICON,
@@ -49,6 +50,8 @@ import {
   securednessBand,
   type Freshness,
 } from '@/application/screens/presentation';
+import { MarketPricesPanel } from './MarketPricesPanel';
+import { useScreenUpdates } from './useScreenUpdates';
 
 export const LIMITATION_NOTE =
   'Securedness values are based on Collateral Recovery Value (CRV) which estimates recoverable value under regime ' +
@@ -57,6 +60,9 @@ export const LIMITATION_NOTE =
 
 export interface PortfolioSecurednessScreenProps {
   readonly client: IBffClient;
+  readonly csrfToken: string;
+  /** Opens Screen I for an asset. */
+  readonly onOpenChart: (symbol: string) => void;
   /** Auto-poll interval (S3 Refresh Expectations: 60 seconds). */
   readonly pollMs?: number;
   /** A request still open after this is cancelled (SC-PS-21: 15 seconds). */
@@ -262,6 +268,8 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 export function PortfolioSecurednessScreen({
   client,
+  csrfToken,
+  onOpenChart,
   pollMs = 60_000,
   timeoutMs = 15_000,
   liveRefreshMs = 30_000,
@@ -355,23 +363,25 @@ export function PortfolioSecurednessScreen({
     return () => clearInterval(interval);
   }, [pollMs]);
 
-  // Ticking spot prices from the valuation stream (E2).
+  // One stream for the page (E3): spot prices per loan, and the panel's prices once the panel knows its assets.
+  const [priceAssets, setPriceAssets] = useState<readonly string[] | null>(null);
+  const [livePrices, setLivePrices] = useState<Record<string, PriceFrame>>({});
+  const updates = useScreenUpdates(client, priceAssets === null ? null : { valuations: true, priceAssets }, {
+    onValuation: (frame) => {
+      setLive((current) => ({ ...current, [frame.loanId]: frame }));
+      const at = nowRef.current().getTime();
+      if (at - lastLiveRefresh.current >= liveRefreshMs) {
+        lastLiveRefresh.current = at;
+        setReload((n) => n + 1);
+      }
+    },
+    onOpen: () => setLivePrices({}),
+    onPrice: (frame) => setLivePrices((current) => ({ ...current, [frame.asset]: frame })),
+  });
   useEffect(() => {
     // The screen has just loaded, so the first price move waits a full interval.
     lastLiveRefresh.current = nowRef.current().getTime();
-    const stream = client.streamCollateralValuations(
-      (frame) => {
-        setLive((current) => ({ ...current, [frame.loanId]: frame }));
-        const at = nowRef.current().getTime();
-        if (at - lastLiveRefresh.current >= liveRefreshMs) {
-          lastLiveRefresh.current = at;
-          setReload((n) => n + 1);
-        }
-      },
-      () => undefined,
-    );
-    return () => stream.close();
-  }, [client, liveRefreshMs]);
+  }, []);
 
   const sortBy = (column: SortColumn) =>
     setQuery((q) => ({
@@ -514,6 +524,16 @@ export function PortfolioSecurednessScreen({
           defaulted simultaneously and CRV estimates proved accurate.
         </Guidance>
       </Panel>
+
+      <MarketPricesPanel
+        client={client}
+        csrfToken={csrfToken}
+        livePrices={livePrices}
+        updates={updates}
+        onAssets={setPriceAssets}
+        onOpenChart={onOpenChart}
+        now={now}
+      />
 
       <Panel title="Loans">
         <div className="flex flex-wrap gap-4 mb-3" role="group" aria-label="Filters">

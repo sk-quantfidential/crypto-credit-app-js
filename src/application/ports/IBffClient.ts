@@ -4,7 +4,6 @@
  */
 
 import type {
-  CollateralValuation,
   ConcentrationAnalysis,
   DrawdownAnalysis,
   DrawdownQuery,
@@ -30,6 +29,7 @@ import type {
   ProposeResult,
 } from '@/application/dtos/ltvLimits';
 import type { SessionSummary } from '@/application/shell/session';
+import type { IMarketPricesClient } from './IMarketPricesClient';
 import type { Environment } from '@/application/shell/screenRegister';
 
 export interface ScreenActionPermission {
@@ -84,20 +84,12 @@ export interface SecurityContext {
   readonly generatedAt: string;
 }
 
-/** One frame of the collateral valuation stream. Decimal fields are strings. */
-export type ValuationFrame = CollateralValuation;
-
-export interface ValuationStream {
-  close(): void;
-}
-
-export interface IBffClient extends ILtvLimitsClient {
+export interface IBffClient extends ILtvLimitsClient, IMarketPricesClient {
   /** The current session, or null when there is none (401). */
   getSession(): Promise<SessionSummary | null>;
   getSecurityContext(screenId: string): Promise<SecurityContext>;
   /** Ends the session; returns the IdP end-session URL when the BFF gives one. */
   logout(csrfToken: string): Promise<string | null>;
-  streamCollateralValuations(onFrame: (frame: ValuationFrame) => void, onError: () => void): ValuationStream;
   /** Screen A: GET /portfolio/securedness (GetPortfolioSecuredness). */
   getPortfolioSecuredness(query: SecurednessQuery, signal?: AbortSignal): Promise<PortfolioSecuredness>;
   /** Screen A: GET /portfolio/concentration (GetConcentrationAnalysis), by asset in the MVP. */

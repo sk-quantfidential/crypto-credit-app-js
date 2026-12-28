@@ -13,7 +13,7 @@ import { bffError, fakeScreenClient, portfolio, row } from './fakeScreenClient';
 const NOW = () => new Date('2026-12-14T09:00:00Z');
 
 function show(client = fakeScreenClient(), props: Partial<React.ComponentProps<typeof PortfolioSecurednessScreen>> = {}) {
-  render(<PortfolioSecurednessScreen client={client} now={NOW} {...props} />);
+  render(<PortfolioSecurednessScreen client={client} csrfToken="csrf-1" onOpenChart={() => {}} now={NOW} {...props} />);
   return client;
 }
 
@@ -215,6 +215,9 @@ describe('Screen A, Portfolio Securedness', () => {
   it('spot prices tick from the valuation stream', async () => {
     const client = show();
     await screen.findAllByTestId('loan-row');
+    // The page opens its one stream once the Market Prices panel knows its assets.
+    await waitFor(() => expect(client.streams).toHaveLength(1));
+    expect(client.streams[0].request).toEqual({ valuations: true, priceAssets: ['BTC', 'ETH', 'SOL', 'XRP'] });
     act(() =>
       client.emit({
         loanId: 'LOAN-001',
@@ -230,5 +233,43 @@ describe('Screen A, Portfolio Securedness', () => {
     const spot = within(screen.getAllByTestId('loan-row')[0]).getByTestId('spot-price');
     expect(spot).toHaveTextContent('$96,123.45');
     expect(spot).toHaveAttribute('data-live', 'true');
+  });
+
+  it('hosts the Market Prices panel between the summary and the loans', async () => {
+    show();
+    await screen.findAllByTestId('price-row');
+    expect(screen.getAllByRole('region').slice(0, 3).map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Portfolio summary',
+      'Market prices',
+      'Loans',
+    ]);
+  });
+
+  it('SC-AP-12: without prices for the panel, the loans and their stream still work', async () => {
+    const client = fakeScreenClient();
+    client.fail.prices = bffError(503, 'DEPENDENCY_UNAVAILABLE');
+    show(client);
+    expect(await screen.findByText(/Prices are unavailable/)).toBeInTheDocument();
+    expect(screen.getAllByTestId('loan-row')).toHaveLength(2);
+    expect(client.streams.at(-1)?.request).toEqual({ valuations: true, priceAssets: [] });
+  });
+
+  it('wires the panel to the page: live prices, the CSRF token and the chart', async () => {
+    const opened: string[] = [];
+    const client = show(fakeScreenClient(), { onOpenChart: (symbol) => opened.push(symbol) });
+    const rows = await screen.findAllByTestId('price-row');
+    await waitFor(() => expect(client.streams).toHaveLength(1));
+    act(() => client.streams[0].handlers.onOpen?.());
+    act(() => client.emitPrice({ asset: 'XRP', price: '123.45' }));
+    expect(rows[0]).toHaveTextContent('123.45');
+    // A new stream starts with nothing remembered from the one before.
+    act(() => client.streams[0].handlers.onOpen?.());
+    expect(rows[0]).not.toHaveTextContent('123.45');
+    fireEvent.doubleClick(rows[0]);
+    expect(opened).toEqual(['XRP']);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit list' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove XRP' }));
+    await waitFor(() => expect(client.saves).toHaveLength(1));
+    expect(client.saves[0].csrfToken).toBe('csrf-1');
   });
 });

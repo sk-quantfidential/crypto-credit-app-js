@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 import { DEFAULT_LAYOUT, listedScreens, moveScreen, toggleHidden } from '@/application/shell/navigationLayout';
-import { MVP_SCREENS } from '@/application/shell/screenRegister';
+import { visibleScreens } from '@/application/shell/screenRegister';
 
-const ids = (layout: typeof DEFAULT_LAYOUT, screens = MVP_SCREENS) => listedScreens(screens, layout).map((s) => s.screenId);
+const ids = (layout: typeof DEFAULT_LAYOUT, screens = SCREENS) => listedScreens(screens, layout).map((s) => s.screenId);
+
+const SCREENS = visibleScreens(['risk.portfolio.read', 'risk.read']);
 
 describe('navigation layout (shell spec v0.2.0 S3)', () => {
   it('defaults to the left, expanded, in register order', () => {
@@ -11,9 +13,9 @@ describe('navigation layout (shell spec v0.2.0 S3)', () => {
   });
 
   it('moves a screen one place, and does nothing at either end', () => {
-    expect(ids(moveScreen(MVP_SCREENS, DEFAULT_LAYOUT, 'Screen F', 'UP'))).toEqual(['Screen F', 'Screen A', 'Screen G']);
-    expect(moveScreen(MVP_SCREENS, DEFAULT_LAYOUT, 'Screen A', 'UP')).toBe(DEFAULT_LAYOUT);
-    expect(moveScreen(MVP_SCREENS, DEFAULT_LAYOUT, 'Screen G', 'DOWN')).toBe(DEFAULT_LAYOUT);
+    expect(ids(moveScreen(SCREENS, DEFAULT_LAYOUT, 'Screen F', 'UP'))).toEqual(['Screen F', 'Screen A', 'Screen G']);
+    expect(moveScreen(SCREENS, DEFAULT_LAYOUT, 'Screen A', 'UP')).toBe(DEFAULT_LAYOUT);
+    expect(moveScreen(SCREENS, DEFAULT_LAYOUT, 'Screen G', 'DOWN')).toBe(DEFAULT_LAYOUT);
   });
 
   it('hides and shows a screen', () => {
