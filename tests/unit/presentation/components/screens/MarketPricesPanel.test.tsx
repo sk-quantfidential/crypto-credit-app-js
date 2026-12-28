@@ -356,6 +356,34 @@ describe('Market Prices panel', () => {
     });
   });
 
+  it('a failed refresh of the list is tried again and does not stop the editing', async () => {
+    const { client } = show(fakeMarketPrices(), { pollMs: 20 });
+    await edit();
+    client.fail.list = bffError(503, 'DEPENDENCY_UNAVAILABLE');
+    client.book.saved = { assets: ['ZEC', 'COMP'], columns: ['PRICE'] };
+    client.book.revision = 2;
+    await waitFor(() => expect(client.listReads).toBeGreaterThan(2));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+    delete client.fail.list;
+    await screen.findByText('2 of 50 on your saved list');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Loans' }));
+    await waitFor(() => expect(client.book.saved).toEqual({ assets: ['ZEC', 'COMP'], columns: ['PRICE', 'LOANS'] }));
+  });
+
+  it('the message that the list cannot be read goes once a change is saved', async () => {
+    const client = fakeMarketPrices();
+    client.fail.list = bffError(503, 'DEPENDENCY_UNAVAILABLE');
+    show(client);
+    await screen.findAllByTestId('price-row');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit list' }));
+    await screen.findByRole('alert');
+    delete client.fail.list;
+    fireEvent.click(screen.getByRole('button', { name: 'Remove XRP' }));
+    await waitFor(() => expect(client.book.saved?.assets).toEqual([]));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('leaves loan collateral that is no longer available out of what it saves', async () => {
     const client = fakeMarketPrices();
     client.book.saved = null;

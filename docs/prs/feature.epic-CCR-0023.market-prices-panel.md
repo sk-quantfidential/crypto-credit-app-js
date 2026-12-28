@@ -32,10 +32,11 @@ is merged.
 
 ## Quality Assurance
 
-- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 254 tests pass. `npm run build`: succeeds.
+- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 256 tests pass. `npm run build`: succeeds.
 - Tests cover SC-AP-01 to 04, 06, 09 to 12, 14 and 15, and the reconnect of SC-AP-13.
 - Production build in Chromium against the BFF and the Pricing Oracle, on generated prices and on live Coinbase and OKX
-  prices: edit, reorder, reload, two windows, narrow screen, oracle frozen and back, BFF killed. The identity provider and the
+  prices: edit, reorder, reload, two windows, narrow screen, oracle frozen and back, BFF killed. Run
+  again on live prices after the fixes from the separate review. The identity provider and the
   loans were stand-ins.
 
 ## Security Considerations

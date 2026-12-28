@@ -27,6 +27,17 @@ export interface PanelListState {
   dismiss(): void;
 }
 
+const READ_TIMEOUT_MS = 15_000;
+
+/** Every change waits for the read on its way, so that read must end. */
+function withTimeout<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Request timed out')), READ_TIMEOUT_MS);
+  });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
 export function usePanelList(
   client: IMarketPricesClient,
   csrfToken: string,
@@ -60,17 +71,20 @@ export function usePanelList(
     return saved.current.value;
   }, []);
 
-  const read = useCallback((): Promise<boolean> => {
-    reading.current ??= client
-      .getPanelList()
+  /** `keep`: a read that fails leaves the list as it is. */
+  const read = useCallback((keep = false): Promise<boolean> => {
+    reading.current ??= withTimeout(client.getPanelList())
       .then(
         (result) => {
           setList(accept(result));
+          setProblem((p) => (p?.kind === 'UNREADABLE' ? null : p));
           return true;
         },
         () => {
-          saved.current = null;
-          setList(null);
+          if (!keep) {
+            saved.current = null;
+            setList(null);
+          }
           return false;
         },
       )
@@ -144,10 +158,9 @@ export function usePanelList(
     (revision: number) => {
       if (saving.current || saved.current === null || revision < saved.current.revision) return;
       setAhead(false);
-      // Changed in another window, and the panel shows it: the next change starts from that list.
-      if (revision > saved.current.revision) {
-        void read().then((ok) => ok || setProblem({ kind: 'UNREADABLE' }));
-      }
+      // Changed in another window, and the panel shows it: the next change starts from that list. If this read fails, the
+      // next read of the prices brings another.
+      if (revision > saved.current.revision) void read(true);
     },
     [read],
   );

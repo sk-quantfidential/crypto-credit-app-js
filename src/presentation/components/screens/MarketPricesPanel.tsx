@@ -400,7 +400,7 @@ export function MarketPricesPanel({
     row.priceEventTime === null ? null : Math.max(0, (serverNow - Date.parse(row.priceEventTime)) / 1000);
   const seesLoans = read.prices.loanDataStatus !== 'NOT_PERMITTED';
 
-  /** `fixed`: loan collateral that is no longer available cannot go on the saved list, so it has no place to move to. */
+  /** `fixed`: loan collateral that is no longer available and not on the saved list. It cannot be added to it. */
   const rowControls = (symbol: string, removable: boolean, index: number, fixed = false) => (
     <span className="inline-flex items-center justify-end gap-2">
       <button
@@ -606,7 +606,7 @@ export function MarketPricesPanel({
                         </td>
                         <td className="text-right">
                           {editing ? (
-                            rowControls(row.symbol, row.removable, index, !row.removable)
+                            rowControls(row.symbol, row.removable, index, !row.removable && !panel.list?.assets.includes(row.symbol))
                           ) : row.removable ? (
                             <button type="button" aria-label={`Remove ${row.symbol}`} onClick={() => remove(row.symbol)} className="underline">
                               Remove
