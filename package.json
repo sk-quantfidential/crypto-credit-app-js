@@ -22,7 +22,7 @@
     "secrets:install-hook": "sh scripts/install-gitleaks-hook.sh"
   },
   "dependencies": {
-    "@tailwindcss/postcss": "^4.1.17",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -33,8 +33,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
-    "tailwindcss": "^4.1.17",
-    "typescript": "^5.9.3"
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@jest/environment-jsdom-abstract": "^30.5.2",

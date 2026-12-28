@@ -84,8 +84,8 @@ A world-class crypto loan risk management web application for running a sophisti
 ### Technology Stack
 
 - **Framework**: Next.js 16 (App Router)
-- **Language**: TypeScript 5.9
-- **Styling**: Tailwind CSS 4.1
+- **Language**: TypeScript 6.0
+- **Styling**: Tailwind CSS 4.3
 - **Charts**: Recharts 3.11
 - **Date Handling**: date-fns 4.1
 - **State Management**: React Context API
