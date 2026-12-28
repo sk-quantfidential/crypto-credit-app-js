@@ -244,13 +244,14 @@ export function touches(a: Window, b: Window): boolean {
 }
 
 /**
- * What was read replaces what was known for the same time. A read that does not reach the block replaces all of it. A bar in
- * progress stays until its closed bar is there: just after a period ends, the oracle has not stored that yet (SC-AP-05).
+ * What was read replaces what was known for the same time. A read that does not reach the block replaces all of it. A bar
+ * whose period has ended stays unfinished until its closed bar is there: just after the end, the oracle has not stored that
+ * yet (SC-AP-05). The bar of the current period goes when the oracle no longer gives it. `current`: that period's start.
  */
-export function mergeBlock(block: Block | null, read: Block): Block {
+export function mergeBlock(block: Block | null, read: Block, current: number): Block {
   if (block === null || !touches(block, read)) return read;
   const priced = new Set(read.bars.filter((b) => b.close !== null).map((b) => b.time));
-  const kept = block.bars.filter((b) => !b.closed && b.time >= read.from && b.time < read.to && !priced.has(b.time));
+  const kept = block.bars.filter((b) => !b.closed && b.time < current && b.time >= read.from && b.time < read.to && !priced.has(b.time));
   const known = kept.length === 0 ? read.bars : [...read.bars.filter((b) => !kept.some((k) => k.time === b.time)), ...kept].sort((a, b) => a.time - b.time);
   return {
     from: Math.min(block.from, read.from),
@@ -309,10 +310,10 @@ export function barTitle(bar: Bar, interval: BarInterval): string {
 
 export const CALCULATED = 'Calculated: no provider data';
 
-/** What is special about a bar, in words. `newest`: start of the newest bar there is. */
-export function barNotes(bar: Bar, newest: number): string[] {
+/** What is special about a bar, in words. `current`: start of the period that now lies in. */
+export function barNotes(bar: Bar, current: number): string[] {
   return [
-    ...(bar.closed ? [] : [bar.time >= newest ? 'In progress' : 'Waiting for the closed bar']),
+    ...(bar.closed ? [] : [bar.time >= current ? 'In progress' : 'Waiting for the closed bar']),
     ...(bar.calculated ? [CALCULATED] : []),
     ...(bar.close === null ? ['No price for this period'] : []),
     ...(bar.corrected ? ['Corrected'] : []),

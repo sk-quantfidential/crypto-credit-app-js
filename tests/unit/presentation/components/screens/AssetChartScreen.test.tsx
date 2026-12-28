@@ -108,6 +108,15 @@ describe('Asset chart', () => {
     expect(screen.getByTestId('series-line')).not.toHaveTextContent('Stale');
   });
 
+  it('SC-AP-05: a bar in progress that the oracle no longer gives is taken off', async () => {
+    const client = fakeScreenClient();
+    show({ timings: { ...QUICK, tailMs: 30 } }, client);
+    await chart();
+    expect(screen.getByTestId('bar-in-progress')).toBeInTheDocument();
+    client.history.bars['2026-12-14T00:00:00Z'] = { open: null, high: null, low: null, close: null, volume: null, source: null };
+    await waitFor(() => expect(screen.queryByTestId('bar-in-progress')).not.toBeInTheDocument());
+  });
+
   it('reads nothing for a change to another asset, interval, policy or time', async () => {
     const { client } = show();
     await chart();
@@ -319,6 +328,10 @@ describe('Asset chart', () => {
     fireEvent.keyDown(slider(), { key: 'ArrowLeft' });
     expect(details()).toBe('');
     expect(slider()).toHaveAttribute('aria-valuetext', 'No bar here yet');
+    const range = screen.getByTestId('range-line').textContent;
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(slider(), { key: 'Home' });
+    expect(screen.getByTestId('range-line').textContent).toBe(range);
     await act(async () => arrive());
     await waitFor(() => expect(details()).toContain('30 Nov 2026'));
   });

@@ -459,9 +459,11 @@ describe('FetchBffClient', () => {
       },
     });
     const changes: unknown[] = [];
-    client.streamUpdates({ valuations: false, priceAssets: ['ETH'], bars: true }, { onBar: (c) => changes.push(c) });
+    client.streamUpdates({ valuations: false, priceAssets: ['ETH'], bars: true }, { onBar: (c) => changes.push(c), onHeartbeat: () => changes.push('heartbeat') });
     expect(urls).toEqual(['/api/v1/stream/updates?topics=prices&topics=bars&assets=ETH']);
     listeners.bar({ data: JSON.stringify({ asset: 'ETH', policy: 'house', interval: '1h', period_start: '2026-12-14T08:00:00Z', version: 1, period_end: '2026-12-14T09:00:00Z', reason: 'CLOSED' }) } as MessageEvent);
     expect(changes).toEqual([{ asset: 'ETH', policy: 'house', interval: '1h', periodStart: '2026-12-14T08:00:00Z', periodEnd: '2026-12-14T09:00:00Z' }]);
+    listeners.heartbeat({ data: '{}' } as MessageEvent);
+    expect(changes.at(-1)).toBe('heartbeat');
   });
 });

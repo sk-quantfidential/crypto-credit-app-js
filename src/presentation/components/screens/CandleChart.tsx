@@ -43,6 +43,8 @@ export interface CandleChartProps {
   /** The bars of `window`, in time order. */
   readonly bars: readonly Bar[];
   readonly window: Window;
+  /** Start of the period that now lies in: only its bar is in progress. */
+  readonly current: number;
   readonly hidden: readonly ChartLayer[];
   readonly live: LivePrice | null;
   /** Start of the bar whose details are shown, when the user chose one. */
@@ -72,6 +74,7 @@ function CandleChartDrawing({
   interval,
   bars,
   window,
+  current,
   hidden,
   live,
   cursor,
@@ -307,7 +310,7 @@ function CandleChartDrawing({
             </text>
           </g>
         ) : null}
-        {unfinished.map((forming, i) => (
+        {unfinished.map((forming) => (
           <g key={forming.time} data-testid="bar-in-progress" data-start={forming.time}>
             <line
               x1={middle(forming)}
@@ -325,7 +328,7 @@ function CandleChartDrawing({
               stroke={PROGRESS}
               strokeWidth={1.5}
             />
-            {i < unfinished.length - 1 ? null : (
+            {forming.time < current ? null : (
             <text
               x={right - 4}
               y={Math.max(top + 10, place(y, toPixelsOnly(forming.high)) - 10)}

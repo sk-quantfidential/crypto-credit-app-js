@@ -125,7 +125,7 @@ function hold(before: HeldSeries | null, key: string, request: SeriesRequest, wi
     key,
     request,
     window,
-    block: mergeBlock(same?.block ?? null, blockOf(job, read.bars)),
+    block: mergeBlock(same?.block ?? null, blockOf(job, read.bars), latestEnd - INTERVAL_MS[request.interval]),
     firstAvailable: read.firstAvailable !== null ? Date.parse(read.firstAvailable) : (same?.firstAvailable ?? null),
     // A read of one part says nothing about history that is still being loaded for another.
     loadingHistory: loading || (same?.loadingHistory ?? false),

@@ -39,7 +39,7 @@ where the prototype had a "No price" gap.
 
 ## Quality Assurance
 
-- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 387 tests pass. `npm run build`: succeeds.
+- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 388 tests pass. `npm run build`: succeeds.
 - Tests cover SC-AP-04 to 08 and 12 to 15, the page that SC-AP-02 opens, Change Chart View, and the moment a period ends.
 - Production build in Chromium against the BFF and the Pricing Oracle on live Coinbase and OKX prices: daily and hourly
   bars, one provider's series, dragging to history the oracle had not read yet, XRP's calculated stretch of 2021, table,

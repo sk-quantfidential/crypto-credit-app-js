@@ -133,7 +133,7 @@ describe('the bars that have been read', () => {
   const block = days('2026-11-01', '2026-12-01');
 
   it('replaces what was read again and keeps the rest', () => {
-    const merged = mergeBlock(block, days('2026-11-28', '2026-12-05', { version: 2 }));
+    const merged = mergeBlock(block, days('2026-11-28', '2026-12-05', { version: 2 }), NOW);
     expect([merged.from, merged.to]).toEqual([t('2026-11-01'), t('2026-12-05')]);
     expect(merged.bars).toHaveLength(34);
     expect(merged.bars.map((b) => b.version).slice(25, 29)).toEqual([1, 1, 2, 2]);
@@ -143,15 +143,15 @@ describe('the bars that have been read', () => {
     const before = days('2026-12-13', '2026-12-15');
     const open = { ...before, bars: [before.bars[0], { ...before.bars[1], closed: false }] };
     const next = days('2026-12-15', '2026-12-16', { closed: false });
-    const turned = mergeBlock(open, { from: before.from, to: next.to, bars: [before.bars[0], ...next.bars] });
+    const turned = mergeBlock(open, { from: before.from, to: next.to, bars: [before.bars[0], ...next.bars] }, t('2026-12-15'));
     expect(turned.bars.map((b) => barNotes(b, t('2026-12-15')))).toEqual([[], ['Waiting for the closed bar'], ['In progress']]);
-    const closed = mergeBlock(turned, days('2026-12-14', '2026-12-15'));
+    const closed = mergeBlock(turned, days('2026-12-14', '2026-12-15'), t('2026-12-15'));
     expect(closed.bars.map((b) => b.closed)).toEqual([true, true, false]);
   });
 
   it('never joins stretches with unread time between them', () => {
     const later = days('2026-12-10', '2026-12-12');
-    expect(mergeBlock(block, later)).toBe(later);
+    expect(mergeBlock(block, later, NOW)).toBe(later);
   });
 
   it('reads only what is missing, older bars a window at a time, and nothing before the first bar', () => {
@@ -165,13 +165,13 @@ describe('the bars that have been read', () => {
 
   it('reads the newest bars from the last closed one with a market price', () => {
     const window = { from: t('2026-11-01'), to: t('2026-12-03') };
-    const later = mergeBlock(block, days('2026-12-01', '2026-12-03', { calculated: true }));
+    const later = mergeBlock(block, days('2026-12-01', '2026-12-03', { calculated: true }), NOW);
     expect(tailStart(later, window)).toBe(t('2026-11-30'));
     expect(barsIn(later, { from: t('2026-11-30'), to: t('2026-12-02') })).toHaveLength(2);
   });
 
   it('SC-AP-07: neighbouring calculated bars are one stretch, and their note says why', () => {
-    const { bars } = mergeBlock(mergeBlock(block, days('2026-11-05', '2026-11-08', { calculated: true, source: null })), days('2026-11-20', '2026-11-21', { calculated: true }));
+    const { bars } = mergeBlock(mergeBlock(block, days('2026-11-05', '2026-11-08', { calculated: true, source: null }), NOW), days('2026-11-20', '2026-11-21', { calculated: true }), NOW);
     expect(calculatedRuns(bars, 86_400_000).map((r) => r.length)).toEqual([3, 1]);
     expect(barNotes(bars[4], 0)).toEqual(['Calculated: no provider data']);
     expect(barNotes({ ...bars[0], corrected: true, incomplete: true, closed: false }, bars[0].time)).toEqual(['In progress', 'Corrected', 'Incomplete']);
