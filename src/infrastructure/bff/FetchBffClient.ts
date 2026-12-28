@@ -90,6 +90,10 @@ async function toError(response: Response): Promise<BffError> {
   );
 }
 
+function strings(v: unknown): string[] {
+  return strs(v);
+}
+
 function counts(v: unknown): Record<string, number> {
   return Object.fromEntries(Object.entries(obj(v)).map(([k, n]) => [k, num(n)]));
 }
@@ -139,14 +143,14 @@ export function parsePortfolioSecuredness(raw: Json): PortfolioSecuredness {
       liquidationHorizonHours: numOrNull(r.liquidation_horizon_hours),
       riskState: str(r.risk_state) as RiskState,
       riskStateComplete: r.risk_state_complete === true,
-      riskStateDrivers: strs(r.risk_state_drivers),
+      riskStateDrivers: strings(r.risk_state_drivers),
       riskReview: str(r.risk_review) as RiskReview,
       riskDimensions: list(r.risk_dimensions).map((d) => ({
         dimension: str(d.dimension),
         status: str(d.status) as DimensionStatus,
         reason: str(d.reason),
         operationStatus: strOrNull(d.operation_status),
-        flags: strs(d.flags),
+        flags: strings(d.flags),
         asOf: strOrNull(d.as_of),
       })),
       securednessChange24h: numOrNull(r.securedness_change_24h),
