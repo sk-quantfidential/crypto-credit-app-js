@@ -11,12 +11,13 @@ import { HOME_PATH, SHELL_SCREEN_ID, type Environment } from '@/application/shel
 import { loginUrl, type SessionSummary } from '@/application/shell/session';
 import { FetchBffClient } from '@/infrastructure/bff/FetchBffClient';
 
-export type SessionStatus = 'loading' | 'anonymous' | 'authenticated' | 'ended';
+/** 'leaving': signed out, and the browser is on its way to the signed-out page or the IdP. */
+export type SessionStatus = 'loading' | 'anonymous' | 'authenticated' | 'ended' | 'leaving';
 
 export interface SessionContextValue {
   readonly status: SessionStatus;
   readonly session: SessionSummary | null;
-  /** From GetSecurityContext; null until known or when it could not be read (the demo area then stays hidden). */
+  /** From GetSecurityContext; null until known or when it could not be read. */
   readonly environment: Environment | null;
   readonly client: IBffClient;
   signIn(returnTo: string): void;
@@ -43,7 +44,7 @@ export function SessionProvider({ children, createClient, navigate }: SessionPro
 
   const endSession = useCallback(() => {
     setSession(null);
-    setStatus((current) => (current === 'anonymous' || current === 'loading' ? current : 'ended'));
+    setStatus((current) => (current === 'authenticated' ? 'ended' : current));
   }, []);
 
   const client = useMemo(
@@ -72,7 +73,7 @@ export function SessionProvider({ children, createClient, navigate }: SessionPro
           const context = await client.getSecurityContext(SHELL_SCREEN_ID);
           if (!cancelled) setEnvironment(context.runtime.environment);
         } catch {
-          // Unknown environment: fail closed (demo area hidden, badge shows UNKNOWN).
+          // Unknown environment: the badge shows UNKNOWN.
         }
       } catch {
         if (!cancelled) setStatus('anonymous');
@@ -92,8 +93,9 @@ export function SessionProvider({ children, createClient, navigate }: SessionPro
       endSessionUrl = await client.logout(csrf);
     } finally {
       // Clear in-memory state before leaving the page (SC-SH-05), whatever the BFF answered.
+      // Not 'anonymous': that would send a protected route to sign-in and cancel this navigation.
       setSession(null);
-      setStatus('anonymous');
+      setStatus('leaving');
       go(endSessionUrl ?? '/signed-out');
     }
   }, [client, go, session]);

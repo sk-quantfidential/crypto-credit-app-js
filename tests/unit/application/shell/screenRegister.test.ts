@@ -1,15 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 import {
-  demoAreaAvailable,
   HOME_PATH,
-  isDemoPath,
   MVP_SCREENS,
   securityContextScreenId,
   SHELL_SCREEN_ID,
   visibleScreens,
 } from '@/application/shell/screenRegister';
 
-describe('screen register (TSE app_shell_screen_register.md v0.1.0)', () => {
+describe('screen register (TSE app_shell_screen_register.md v0.2.0)', () => {
   it('lists the MVP screens A, F and G with their B5 view roles', () => {
     expect(MVP_SCREENS.map((s) => [s.screenId, s.viewRole])).toEqual([
       ['Screen A', 'risk.portfolio.read'],
@@ -25,18 +23,16 @@ describe('screen register (TSE app_shell_screen_register.md v0.1.0)', () => {
     expect(visibleScreens([])).toEqual([]);
   });
 
-  it('hides the demo area in Production and DR, and when the environment is unknown (SC-SH-07)', () => {
-    expect(demoAreaAvailable('DEVELOPMENT')).toBe(true);
-    expect(demoAreaAvailable('STAGING')).toBe(true);
-    expect(demoAreaAvailable('PRODUCTION')).toBe(false);
-    expect(demoAreaAvailable('DR')).toBe(false);
-    expect(demoAreaAvailable(null)).toBe(false);
+  it('labels the navigation as the register says, without renaming the screens', () => {
+    expect(MVP_SCREENS.map((s) => [s.name, s.navLabel, s.shortCode])).toEqual([
+      ['Portfolio Securedness', 'Portfolio Overview', 'PO'],
+      ['Drawdown & LTV History', 'Drawdown', 'DD'],
+      ['LTV Limits & Exceptions', 'LTV Limits & Exceptions', 'LL'],
+    ]);
   });
 
   it('asks the Security Context panel about the host screen, or Screen-SHELL elsewhere', () => {
     expect(securityContextScreenId('/margin')).toBe('Screen G');
-    expect(securityContextScreenId('/demo/drawdown')).toBe(SHELL_SCREEN_ID);
-    expect(isDemoPath('/demo')).toBe(true);
-    expect(isDemoPath('/demonstration')).toBe(false);
+    expect(securityContextScreenId('/signed-out')).toBe(SHELL_SCREEN_ID);
   });
 });

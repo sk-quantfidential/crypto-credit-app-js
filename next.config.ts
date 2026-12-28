@@ -18,13 +18,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: staticSecurityHeaders(isDev) }];
   },
-  // The proof-of-concept pages moved to the demo area (app-shell milestone).
-  async redirects() {
-    return [
-      { source: '/dashboard', destination: '/demo', permanent: false },
-      { source: '/dashboard/:path*', destination: '/demo/:path*', permanent: false },
-    ];
-  },
   async rewrites() {
     if (!bffOrigin) return [];
     if (!isDev && !bffOrigin.startsWith('https://')) {
