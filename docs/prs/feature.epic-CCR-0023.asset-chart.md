@@ -43,7 +43,7 @@ where the prototype had a "No price" gap.
 - Tests cover SC-AP-04 to 08 and 12 to 15, the page that SC-AP-02 opens, Change Chart View, and the moment a period ends.
 - Production build in Chromium against the BFF and the Pricing Oracle on live Coinbase and OKX prices: daily and hourly
   bars, one provider's series, dragging to history the oracle had not read yet, XRP's calculated stretch of 2021, table,
-  narrow screen, unknown asset, and back and forward. The identity provider and the loans were stand-ins.
+  a real hour turning, narrow screen, unknown asset, and back and forward. The identity provider and the loans were stand-ins.
 
 ## Security Considerations
 
@@ -66,3 +66,5 @@ Revert the squash commit. The panel's links then lead to the "not built yet" pag
   only for listed assets.
 - Loans that hold an asset which is not accepted collateral are counted but not listed: the BFF's filter takes accepted assets
   only.
+- If the oracle answers a first history read without the bar the arrow key stepped to, further presses can move the chart
+  ahead of the cursor. No wrong value is shown.
