@@ -33,6 +33,7 @@ export function row(overrides: Partial<LoanSecurednessRow> = {}): LoanSecurednes
     securedness: 1.9456,
     unsecuredAmount: '0',
     maintenanceMarginDistancePct: 29.51,
+    pricePolicy: 'house',
     liquidationHorizonHours: null,
     riskState: 'GREEN',
     riskStateComplete: true,

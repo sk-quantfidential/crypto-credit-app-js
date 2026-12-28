@@ -237,6 +237,14 @@ describe('app shell', () => {
       expect(screen.getByRole('link', { name: 'Portfolio Overview' })).not.toHaveAttribute('aria-current');
     });
 
+    it('marks Portfolio Overview while its asset chart is open', async () => {
+      mockPath = '/market-prices/ETH';
+      renderShell(fakeClient(sessionWith(roles)));
+      await screen.findByText('screen content');
+      expect(screen.getByRole('link', { name: 'Portfolio Overview' })).toHaveAttribute('aria-current', 'true');
+      expect(screen.getByRole('link', { name: 'Drawdown' })).not.toHaveAttribute('aria-current');
+    });
+
     it('SC-SH-10: moves into the header when Top is picked', async () => {
       renderShell(fakeClient(sessionWith(roles)));
       fireEvent.click(within(await arrange()).getByRole('radio', { name: 'Top' }));

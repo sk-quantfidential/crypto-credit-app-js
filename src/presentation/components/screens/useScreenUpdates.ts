@@ -25,7 +25,7 @@ export function useScreenUpdates(
   client: IMarketPricesClient,
   request: UpdateRequest | null,
   /** `onOpen`: every time a stream opens. What an earlier one sent is no longer current. */
-  handlers: Pick<UpdateHandlers, 'onValuation' | 'onPrice' | 'onOpen'>,
+  handlers: Pick<UpdateHandlers, 'onValuation' | 'onPrice' | 'onBar' | 'onOpen'>,
   firstRetryMs = FIRST_RETRY_MS,
 ): ScreenUpdates {
   const [connection, setConnection] = useState<Connection>('connecting');
@@ -36,10 +36,10 @@ export function useScreenUpdates(
   });
 
   // The order of the assets makes no difference to the stream, so reordering the panel keeps it open.
-  const key = request === null ? null : JSON.stringify([request.valuations, [...request.priceAssets].sort()]);
+  const key = request === null ? null : JSON.stringify([request.valuations, [...request.priceAssets].sort(), request.bars === true]);
   useEffect(() => {
     if (key === null) return;
-    const [valuations, priceAssets] = JSON.parse(key) as [boolean, string[]];
+    const [valuations, priceAssets, bars] = JSON.parse(key) as [boolean, string[], boolean];
     let stream: { close(): void } | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let wait = firstRetryMs;
@@ -47,10 +47,11 @@ export function useScreenUpdates(
     let ended = false;
     const open = () => {
       stream = client.streamUpdates(
-        { valuations, priceAssets },
+        { valuations, priceAssets, ...(bars ? { bars } : {}) },
         {
           onValuation: (frame) => latest.current.onValuation?.(frame),
           onPrice: (frame) => latest.current.onPrice?.(frame),
+          onBar: (change) => latest.current.onBar?.(change),
           onOpen: () => {
             if (ended) return;
             latest.current.onOpen?.();

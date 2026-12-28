@@ -17,6 +17,8 @@ export interface ScreenEntry {
   readonly viewRole: string;
   /** Milestone that builds the screen; until then its route is a placeholder. */
   readonly builtIn: string;
+  /** The screen this one belongs to in the navigation, which marks that entry while this one is open. */
+  readonly within?: string;
   /** Absent for a screen that is reached from another one and has no navigation entry of its own. */
   readonly navigation?: {
     /** What the navigation calls the screen; the screen's own name does not change. */
@@ -60,6 +62,7 @@ export const MVP_SCREENS: readonly ScreenEntry[] = [
     screenId: 'Screen I',
     name: 'Asset Prices',
     path: '/market-prices',
+    within: '/portfolio',
     viewRole: 'risk.read',
     builtIn: 'real-market-data',
   },

@@ -1,7 +1,11 @@
-import { screenForPath } from '@/application/shell/screenRegister';
-import { NotFound, ScreenPlaceholder } from '@/presentation/components/shell/ShellPages';
+import { Suspense } from 'react';
+import { AssetChartPage } from '@/presentation/components/screens/ScreenPages';
 
-export default function Page() {
-  const screen = screenForPath('/market-prices');
-  return screen ? <ScreenPlaceholder {...screen} /> : <NotFound />;
+export default async function Page({ params }: { params: Promise<{ symbol: string }> }) {
+  const { symbol } = await params;
+  return (
+    <Suspense>
+      <AssetChartPage key={symbol} symbol={symbol} />
+    </Suspense>
+  );
 }

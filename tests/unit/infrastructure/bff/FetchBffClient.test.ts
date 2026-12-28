@@ -420,4 +420,48 @@ describe('FetchBffClient', () => {
     expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ expected_revision: 3, value: { assets: ['XRP'], columns: ['PRICE'] } });
     expect(saved).toEqual({ revision: 4, value: { assets: ['XRP'], columns: ['PRICE'] } });
   });
+
+  it('asks for a price series of one provider or policy, and keeps every price a string', async () => {
+    const urls: string[] = [];
+    const candle = {
+      period_start: '2026-12-13T00:00:00Z', period_end: '2026-12-14T00:00:00Z', open: '100.10', high: '101', low: '99.5',
+      close: '100.500', volume: '12.25', source: 'coinbase', version: 2, recorded_at: '2026-12-14T00:01:00Z', is_closed: true,
+      backfilled: false, corrected: true, calculated: false, calculation: null, incomplete: false, is_gap: false, gap_reason: null,
+    };
+    const client = new FetchBffClient({
+      fetch: async (input) => {
+        urls.push(input);
+        return respond(200, {
+          asset: 'ETH', interval: '1d', policy: 'house', policy_versions: [1], provider: null, candles: [candle],
+          latest_event_time: '2026-12-14T00:00:00Z', stale: false, history_status: 'LOADING', first_available: null,
+        });
+      },
+    });
+    const query = { symbol: 'ETH', interval: '1d' as const, from: '2026-12-13T00:00:00Z', to: '2026-12-15T00:00:00Z' };
+    const series = await client.getAssetPriceSeries({ ...query, source: { kind: 'policy', name: 'house' }, includeForming: true });
+    await client.getAssetPriceSeries({ ...query, source: { kind: 'provider', name: 'okx' }, includeForming: false });
+    const range = 'from=2026-12-13T00%3A00%3A00Z&to=2026-12-15T00%3A00%3A00Z';
+    expect(urls).toEqual([
+      `/api/v1/market-prices/ETH/series?interval=1d&policy=house&${range}&include_forming=true`,
+      `/api/v1/market-prices/ETH/series?interval=1d&provider=okx&${range}&include_forming=false`,
+    ]);
+    expect(series).toMatchObject({ historyStatus: 'LOADING', firstAvailable: null, latestEventTime: '2026-12-14T00:00:00Z' });
+    expect(series.bars[0]).toMatchObject({ open: '100.10', close: '100.500', version: 2, corrected: true, calculated: false, closed: true });
+  });
+
+  it('asks the stream for bar changes only with assets, and passes them on', () => {
+    const urls: string[] = [];
+    const listeners: Record<string, (e: Event) => void> = {};
+    const client = new FetchBffClient({
+      eventSource: (url) => {
+        urls.push(url);
+        return { addEventListener: (name: string, f: (e: Event) => void) => (listeners[name] = f), close: () => undefined } as unknown as EventSource;
+      },
+    });
+    const changes: unknown[] = [];
+    client.streamUpdates({ valuations: false, priceAssets: ['ETH'], bars: true }, { onBar: (c) => changes.push(c) });
+    expect(urls).toEqual(['/api/v1/stream/updates?topics=prices&topics=bars&assets=ETH']);
+    listeners.bar({ data: JSON.stringify({ asset: 'ETH', policy: 'house', interval: '1h', period_start: '2026-12-14T08:00:00Z', version: 1, period_end: '2026-12-14T09:00:00Z', reason: 'CLOSED' }) } as MessageEvent);
+    expect(changes).toEqual([{ asset: 'ETH', policy: 'house', interval: '1h', periodStart: '2026-12-14T08:00:00Z', periodEnd: '2026-12-14T09:00:00Z' }]);
+  });
 });
