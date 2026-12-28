@@ -56,5 +56,5 @@ Revert the squash commit. Demo data already deleted from a browser does not come
 
 - The layout lasts until the page is reloaded. Saving it needs the per-user preferences store (backlog item
   `save-navigation-layout`).
-- Merge after the specs and plan pull requests.
+- The specs (trading-system-ecosystem-specs #27) and backlog (crypto-credit-project-plan #27) are merged.
 - `PROJECT_SUMMARY.md`, `INSTRUCTIONS.md`, `docs/ANALYSIS.md` and `TODO.md` still describe the old demo.
