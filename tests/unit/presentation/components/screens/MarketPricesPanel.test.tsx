@@ -16,6 +16,7 @@ function Host({ client, onOpenChart, ...rest }: { client: FakeMarketPrices; onOp
   const [assets, setAssets] = React.useState<readonly string[] | null>(null);
   const [live, setLive] = React.useState<Record<string, PriceFrame>>({});
   const updates = useScreenUpdates(client, assets && { valuations: false, priceAssets: assets }, {
+    onOpen: () => setLive({}),
     onPrice: (f) => setLive((all) => ({ ...all, [f.asset]: f })),
   }, 10);
   return (
@@ -112,12 +113,14 @@ describe('Market Prices panel', () => {
     client.book.rows.BTC = priceRow('BTC', { close24hAgo: '100.00' });
     show(client);
     const btc = await rowOf('BTC');
-    await waitFor(() => expect(client.streams.at(-1)?.request.priceAssets).toEqual(['XRP', 'BTC', 'ETH', 'SOL']));
+    await waitFor(() => expect(client.streams.at(-1)?.request.priceAssets).toEqual(['BTC', 'ETH', 'SOL', 'XRP']));
     const reads = client.priceReads;
-    act(() => client.emitPrice({ asset: 'BTC', price: '103.50', eventTime: '2026-12-14T09:00:00.500Z' }));
+    nowMs += 20_000;
+    await waitFor(() => expect(cell(btc, 'PRICE_AGE')).toHaveTextContent('20 s'), { timeout: 2000 });
+    act(() => client.emitPrice({ asset: 'BTC', price: '103.50', eventTime: '2026-12-14T09:00:17Z' }));
     expect(cell(btc, 'PRICE')).toHaveTextContent('103.50');
     expect(cell(btc, 'CHANGE_24H')).toHaveTextContent('+3.50%');
-    expect(cell(btc, 'PRICE_AGE')).toHaveTextContent('0 s');
+    expect(cell(btc, 'PRICE_AGE')).toHaveTextContent(/^3 s/);
     expect(client.priceReads).toBe(reads);
   });
 
@@ -265,5 +268,168 @@ describe('Market Prices panel', () => {
     act(() => client.streams[1].handlers.onOpen?.());
     await waitFor(() => expect(client.priceReads).toBe(reads + 1));
     expect(screen.getByRole('status')).toHaveTextContent('Live');
+  });
+
+  describe('changes are never lost silently', () => {
+    const later = () => new Promise<void>((done) => setTimeout(done, 30));
+
+    it('two changes before the list has arrived are both made, from one read', async () => {
+      const { client } = show();
+      await screen.findAllByTestId('price-row');
+      client.hold.list = later;
+      client.hold.save = later;
+      fireEvent.click(screen.getByRole('button', { name: 'Edit list' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Move XRP down' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Move XRP down' }));
+      await waitFor(() => expect(client.book.saved?.assets).toEqual(['BTC', 'ETH', 'XRP']));
+      expect(client.listReads).toBe(1);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('a change made while a failed one is undone is saved, and the failure stays on screen', async () => {
+      const client = fakeMarketPrices();
+      client.book.saved = { assets: ['XRP', 'COMP', 'ZEC'], columns: ['PRICE'] };
+      show(client);
+      await edit();
+      client.fail.save = bffError(503, 'AUDIT_UNAVAILABLE', 'The change could not be recorded');
+      client.hold.list = later;
+      fireEvent.click(screen.getByRole('button', { name: 'Remove XRP' }));
+      await screen.findByRole('alert');
+      delete client.fail.save;
+      fireEvent.click(screen.getByRole('button', { name: 'Remove COMP' }));
+      await waitFor(() => expect(client.book.saved?.assets).toEqual(['XRP', 'ZEC']));
+      expect(screen.getByRole('alert')).toHaveTextContent('The change could not be recorded');
+      await waitFor(() => expect(symbols()).toEqual(['XRP', 'ZEC', 'BTC', 'ETH', 'SOL']));
+    });
+
+    it('the first change of a user who saved nothing saves the list as shown', async () => {
+      const client = fakeMarketPrices();
+      client.book.saved = null;
+      client.book.revision = 0;
+      client.book.answer = { assets: ['BTC', 'XRP', 'COMP'].map((s) => priceRow(s)) };
+      show(client);
+      await edit();
+      expect(screen.getByText('3 of 50 on your saved list')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Source' }));
+      await waitFor(() => expect(client.saves).toHaveLength(1));
+      expect(client.saves[0]).toMatchObject({ expectedRevision: 0, value: { assets: ['BTC', 'XRP', 'COMP'] } });
+    });
+
+    it('a failed price read does not empty the list that a first change starts from', async () => {
+      const client = fakeMarketPrices();
+      client.book.saved = null;
+      client.book.revision = 0;
+      show(client, { pollMs: 20, retryMs: 60_000 });
+      await screen.findAllByTestId('price-row');
+      let release = () => {};
+      client.hold.list = () => new Promise<void>((done) => (release = done));
+      client.fail.prices = bffError(503, 'DEPENDENCY_UNAVAILABLE');
+      fireEvent.click(screen.getByRole('button', { name: 'Edit list' }));
+      await screen.findByText(/Prices are unavailable/);
+      await act(async () => release());
+      delete client.fail.prices;
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByText('4 of 50 on your saved list')).toBeInTheDocument();
+    });
+
+    it('an old read of the prices does not undo a saved change', async () => {
+      const { client } = show(fakeMarketPrices(), { pollMs: 15 });
+      await edit();
+      client.book.answer = { listRevision: 1, assets: ['XRP', 'BTC', 'ETH', 'SOL'].map((s) => priceRow(s)) };
+      fireEvent.click(screen.getByRole('button', { name: 'Remove XRP' }));
+      await waitFor(() => expect(client.book.revision).toBe(2));
+      const reads = client.priceReads;
+      await waitFor(() => expect(client.priceReads).toBeGreaterThan(reads + 2));
+      expect(symbols()).toEqual(['BTC', 'ETH', 'SOL']);
+    });
+
+    it('takes over a list changed in another window once a read has shown it', async () => {
+      const { client } = show(fakeMarketPrices(), { pollMs: 20 });
+      await edit();
+      client.book.saved = { assets: ['ZEC'], columns: ['PRICE'] };
+      client.book.revision = 2;
+      await waitFor(() => expect(symbols()).toEqual(['ZEC', 'BTC', 'ETH', 'SOL']));
+      await waitFor(() => expect(client.listReads).toBe(2));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove ZEC' }));
+      await waitFor(() => expect(client.book.saved?.assets).toEqual([]));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('leaves loan collateral that is no longer available out of what it saves', async () => {
+    const client = fakeMarketPrices();
+    client.book.saved = null;
+    client.book.revision = 0;
+    client.book.rows.ETH = priceRow('ETH', { available: false, price: null, priceEventTime: null, collateralStatus: 'MONITOR_ONLY' });
+    show(client);
+    await edit();
+    const eth = await rowOf('ETH');
+    expect(eth).toHaveTextContent('Loan collateral, monitor only');
+    expect(eth).toHaveTextContent('No longer available: 2 open loans hold it');
+    expect(within(eth).getByRole('button', { name: 'Move ETH up' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move SOL up' }));
+    await waitFor(() => expect(client.saves).toHaveLength(1));
+    expect(client.saves[0].value.assets).not.toContain('ETH');
+  });
+
+  it('SC-AP-12: shows no remembered price when the BFF has none after a lost stream', async () => {
+    const client = fakeMarketPrices();
+    show(client, { pollMs: 20 });
+    await waitFor(() => expect(client.streams).toHaveLength(1));
+    act(() => client.streams[0].handlers.onOpen?.());
+    act(() => client.emitPrice({ asset: 'BTC', price: '55.00' }));
+    expect(cell(await rowOf('BTC'), 'PRICE')).toHaveTextContent('55.00');
+    client.book.rows.BTC = priceRow('BTC', { price: null, priceEventTime: null, stale: true });
+    act(() => client.streams[0].handlers.onLost?.(true));
+    await waitFor(async () => expect(cell(await rowOf('BTC'), 'PRICE')).not.toHaveTextContent('55.00'));
+    act(() => client.streams[0].handlers.onOpen?.());
+    expect(cell(await rowOf('BTC'), 'PRICE')).not.toHaveTextContent('55.00');
+    act(() => client.emitPrice({ asset: 'BTC', price: '56.00' }));
+    expect(cell(await rowOf('BTC'), 'PRICE')).toHaveTextContent('56.00');
+  });
+
+  it('reads again when a hidden page comes back', async () => {
+    const { client } = show();
+    await screen.findAllByTestId('price-row');
+    const reads = client.priceReads;
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(client.priceReads).toBe(reads + 1));
+  });
+
+  it('keeps the stream open when the list is only reordered', async () => {
+    const { client } = show();
+    await edit();
+    fireEvent.click(screen.getByRole('button', { name: 'Move BTC up' }));
+    await waitFor(() => expect(client.book.saved?.assets).toEqual(['BTC', 'XRP']));
+    await waitFor(() => expect(client.priceReads).toBe(2));
+    expect(client.streams).toHaveLength(1);
+  });
+
+  it('stops its stream and its reads when the page is left', async () => {
+    const client = fakeMarketPrices();
+    const { unmount } = render(<Host client={client} onOpenChart={() => {}} pollMs={10} />);
+    await waitFor(() => expect(client.streams).toHaveLength(1));
+    act(() => client.streams[0].handlers.onLost?.(false));
+    unmount();
+    expect(client.streams.every((s) => s.closed)).toBe(true);
+    const { priceReads } = client;
+    await new Promise((done) => setTimeout(done, 60));
+    expect(client.priceReads).toBe(priceReads);
+    expect(client.streams).toHaveLength(1);
+  });
+
+  it('waits longer before each new attempt to open the stream', async () => {
+    const { client } = show();
+    await waitFor(() => expect(client.streams).toHaveLength(1));
+    const waits: number[] = [];
+    for (let n = 1; n <= 4; n += 1) {
+      const from = performance.now();
+      act(() => client.streams[n - 1].handlers.onLost?.(false));
+      await waitFor(() => expect(client.streams).toHaveLength(n + 1), { interval: 2 });
+      waits.push(performance.now() - from);
+    }
+    // 10, 20, 40, 80 ms in this test.
+    expect(waits[2]).toBeGreaterThan(35);
+    expect(waits[3]).toBeGreaterThan(75);
   });
 });

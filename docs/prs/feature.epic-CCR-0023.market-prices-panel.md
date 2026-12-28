@@ -21,7 +21,8 @@ is merged.
 
 ## Files Changed
 
-- `MarketPricesPanel.tsx`: the panel. `usePanelList.ts` saves changes one after another and undoes one that fails.
+- `MarketPricesPanel.tsx`: the panel. `usePanelList.ts` saves changes one after another, undoes one that
+  fails with a message, and makes a change that arrives during a read to the list that read brings.
 - `application/screens/marketPrices.ts`: ordering, sorting, number formats, and laying a live price over the last read.
 - `useScreenUpdates.ts`: the page's one live stream (E3) for loan valuations and prices. It reconnects, also after an error
   answer, and the panel then reads again. It replaces `streamCollateralValuations`.
@@ -31,7 +32,7 @@ is merged.
 
 ## Quality Assurance
 
-- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 241 tests pass. `npm run build`: succeeds.
+- `npm run type-check`: clean. `npm run lint`: 0 errors. `npm test`: 254 tests pass. `npm run build`: succeeds.
 - Tests cover SC-AP-01 to 04, 06, 09 to 12, 14 and 15, and the reconnect of SC-AP-13.
 - Production build in Chromium against the BFF and the Pricing Oracle, on generated prices and on live Coinbase and OKX
   prices: edit, reorder, reload, two windows, narrow screen, oracle frozen and back, BFF killed. The identity provider and the

@@ -15,6 +15,7 @@ import {
   type MarketPriceRow,
   type MarketPrices,
   type PanelColumn,
+  type PanelList,
   type PriceFrame,
 } from '@/application/dtos/marketPrices';
 import { BffError } from '@/application/ports/IBffClient';
@@ -34,6 +35,7 @@ import {
   removeAsset,
   sortRows,
   sourceName,
+  startingList,
   toggleColumn,
   withLivePrice,
   type PanelSort,
@@ -227,12 +229,9 @@ export function MarketPricesPanel({
 
   const readAgain = useCallback(() => setReload((n) => n + 1), []);
   const prices = read.kind === 'ready' ? read.prices : null;
-  const panel = usePanelList(
-    client,
-    csrfToken,
-    () => ({ assets: prices?.assets.map((r) => r.symbol) ?? [], columns: prices?.columns ?? ['PRICE'] }),
-    readAgain,
-  );
+  // What a user who has saved nothing starts from: the last list that was read, also when a later read failed.
+  const start = useRef<PanelList>({ assets: [], columns: ['PRICE'] });
+  const panel = usePanelList(client, csrfToken, () => start.current, readAgain);
   const { seen } = panel;
 
   // Read now, again on a timer, after a saved change, and when the stream comes back (the catch-up read, S3).
@@ -249,6 +248,7 @@ export function MarketPricesPanel({
           const at = callbacks.current.now().getTime();
           setRead({ kind: 'ready', prices: result, clockOffsetMs: Date.parse(result.timestamp) - at });
           setClockMs(at);
+          start.current = startingList(result);
           seen(result.listRevision);
           callbacks.current.onAssets(result.assets.filter((r) => r.available).map((r) => r.symbol));
           next = setTimeout(readAgain, pollMs);
@@ -273,6 +273,15 @@ export function MarketPricesPanel({
       controller.abort();
     };
   }, [client, pollMs, retryMs, timeoutMs, reload, updates.reconnects, readAgain, seen]);
+
+  // A hidden page may have missed updates (S3 Refresh Expectations).
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') readAgain();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [readAgain]);
 
   // Price ages count by themselves, also when nothing arrives.
   useEffect(() => {
@@ -301,8 +310,15 @@ export function MarketPricesPanel({
   };
 
   const bySymbol = useMemo(
-    () => new Map((prices?.assets ?? []).map((r) => [r.symbol, withLivePrice(r, livePrices[r.symbol])])),
-    [prices, livePrices],
+    () =>
+      new Map(
+        (prices?.assets ?? []).map((r) => {
+          // No price in the last read and no stream: an earlier stream's price would be a remembered one (SC-AP-12).
+          const remembered = r.price === null && updates.connection !== 'live';
+          return [r.symbol, remembered ? r : withLivePrice(r, livePrices[r.symbol])];
+        }),
+      ),
+    [prices, livePrices, updates.connection],
   );
   const list = panel.ahead ? panel.list : null;
   const symbols = displayOrder(prices?.assets ?? [], list);
@@ -384,13 +400,14 @@ export function MarketPricesPanel({
     row.priceEventTime === null ? null : Math.max(0, (serverNow - Date.parse(row.priceEventTime)) / 1000);
   const seesLoans = read.prices.loanDataStatus !== 'NOT_PERMITTED';
 
-  const rowControls = (symbol: string, removable: boolean, index: number) => (
+  /** `fixed`: loan collateral that is no longer available cannot go on the saved list, so it has no place to move to. */
+  const rowControls = (symbol: string, removable: boolean, index: number, fixed = false) => (
     <span className="inline-flex items-center justify-end gap-2">
       <button
         type="button"
         data-control={`up-${symbol}`}
         aria-label={`Move ${symbol} up`}
-        disabled={sort !== null || index === 0}
+        disabled={fixed || sort !== null || index === 0}
         onClick={() => move(symbol, -1)}
         className={BUTTON}
       >
@@ -400,7 +417,7 @@ export function MarketPricesPanel({
         type="button"
         data-control={`down-${symbol}`}
         aria-label={`Move ${symbol} down`}
-        disabled={sort !== null || index === symbols.length - 1}
+        disabled={fixed || sort !== null || index === symbols.length - 1}
         onClick={() => move(symbol, 1)}
         className={BUTTON}
       >
@@ -423,7 +440,9 @@ export function MarketPricesPanel({
   );
 
   const reason = (row: MarketPriceRow) => {
-    if (row.inclusion === 'LOAN_COLLATERAL') return 'Loan collateral';
+    if (row.inclusion === 'LOAN_COLLATERAL') {
+      return row.collateralStatus === 'MONITOR_ONLY' ? 'Loan collateral, monitor only' : 'Loan collateral';
+    }
     return row.collateralStatus === 'MONITOR_ONLY' ? 'Monitor only' : row.inclusion === 'CHOSEN' ? 'Added by you' : null;
   };
 
@@ -587,7 +606,7 @@ export function MarketPricesPanel({
                         </td>
                         <td className="text-right">
                           {editing ? (
-                            rowControls(row.symbol, row.removable, index)
+                            rowControls(row.symbol, row.removable, index, !row.removable)
                           ) : row.removable ? (
                             <button type="button" aria-label={`Remove ${row.symbol}`} onClick={() => remove(row.symbol)} className="underline">
                               Remove

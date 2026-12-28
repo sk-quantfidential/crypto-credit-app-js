@@ -43,6 +43,8 @@ export function usePanelList(
   const local = useRef<PanelList | null>(null);
   const wanted = useRef<PanelList | null>(null);
   const saving = useRef(false);
+  /** The read on its way, if any. Everything that needs the list waits for the same one. */
+  const reading = useRef<Promise<boolean> | null>(null);
   const latest = useRef({ csrfToken, shown, onSaved });
   useEffect(() => {
     latest.current = { csrfToken, shown, onSaved };
@@ -58,15 +60,24 @@ export function usePanelList(
     return saved.current.value;
   }, []);
 
-  const read = useCallback(async (): Promise<boolean> => {
-    try {
-      setList(accept(await client.getPanelList()));
-      return true;
-    } catch {
-      saved.current = null;
-      setList(null);
-      return false;
-    }
+  const read = useCallback((): Promise<boolean> => {
+    reading.current ??= client
+      .getPanelList()
+      .then(
+        (result) => {
+          setList(accept(result));
+          return true;
+        },
+        () => {
+          saved.current = null;
+          setList(null);
+          return false;
+        },
+      )
+      .finally(() => {
+        reading.current = null;
+      });
+    return reading.current;
   }, [accept, client, setList]);
 
   const load = useCallback(async () => {
@@ -101,8 +112,17 @@ export function usePanelList(
     }
   }, [accept, client, read]);
 
+  /** Saves until nothing is left: a change can arrive while the list is being read again after a failure. */
+  const saveAll = useCallback(async () => {
+    while (!saving.current && wanted.current !== null && saved.current !== null) await save();
+  }, [save]);
+
   const change = useCallback(
     async (apply: (list: PanelList) => PanelList) => {
+      // A list that is being read replaces the one here, so the change is made to the new one. If that read follows a
+      // failed save, the message about it stays.
+      const waited = reading.current !== null;
+      if (reading.current !== null) await reading.current;
       if (saved.current === null && !(await read())) {
         setProblem({ kind: 'UNREADABLE' });
         return;
@@ -111,18 +131,26 @@ export function usePanelList(
       const current = local.current;
       const next = apply(current);
       if (next === current) return;
-      setProblem(null);
+      if (!waited) setProblem(null);
       wanted.current = next;
       setList(next);
       setAhead(true);
-      await save();
+      await saveAll();
     },
-    [read, save, setList],
+    [read, saveAll, setList],
   );
 
-  const seen = useCallback((revision: number) => {
-    if (!saving.current && saved.current !== null && revision >= saved.current.revision) setAhead(false);
-  }, []);
+  const seen = useCallback(
+    (revision: number) => {
+      if (saving.current || saved.current === null || revision < saved.current.revision) return;
+      setAhead(false);
+      // Changed in another window, and the panel shows it: the next change starts from that list.
+      if (revision > saved.current.revision) {
+        void read().then((ok) => ok || setProblem({ kind: 'UNREADABLE' }));
+      }
+    },
+    [read],
+  );
 
   return { list, ahead, problem, load, change, seen, dismiss: useCallback(() => setProblem(null), []) };
 }

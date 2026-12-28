@@ -8,6 +8,7 @@ import {
   PANEL_COLUMNS,
   type LoanDataStatus,
   type MarketPriceRow,
+  type MarketPrices,
   type PanelColumn,
   type PanelList,
   type PriceFrame,
@@ -123,6 +124,17 @@ export function offeredColumns(status: LoanDataStatus): readonly PanelColumn[] {
 
 // The user's list (S3 "Which assets are listed", S5) -------------------------------------------------------------------
 
+/** Loan collateral that is no longer available: the BFF lists it by itself, and refuses it as a new entry on the list. */
+function cannotBeSaved(rows: readonly MarketPriceRow[], symbol: string): boolean {
+  return rows.some((r) => r.symbol === symbol && !r.available && !r.removable);
+}
+
+/** What the first change of a user who has saved nothing starts from: the list as shown (S3). */
+export function startingList(prices: Pick<MarketPrices, 'assets' | 'columns'>): PanelList {
+  const assets = prices.assets.map((r) => r.symbol).filter((s) => !cannotBeSaved(prices.assets, s));
+  return { assets, columns: prices.columns };
+}
+
 /** The symbols in display order: the user's own list, then loan collateral that is not on it. */
 export function displayOrder(rows: readonly MarketPriceRow[], list: PanelList | null): string[] {
   if (list === null) return rows.map((r) => r.symbol);
@@ -150,7 +162,7 @@ export function moveAsset(rows: readonly MarketPriceRow[], list: PanelList, symb
   ) {
     keep -= 1;
   }
-  return { ...list, assets: after.slice(0, keep) };
+  return { ...list, assets: after.slice(0, keep).filter((s) => list.assets.includes(s) || !cannotBeSaved(rows, s)) };
 }
 
 export function addAsset(list: PanelList, symbol: string): PanelList {

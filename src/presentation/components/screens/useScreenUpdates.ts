@@ -24,7 +24,8 @@ const LONGEST_RETRY_MS = 60_000;
 export function useScreenUpdates(
   client: IMarketPricesClient,
   request: UpdateRequest | null,
-  handlers: Pick<UpdateHandlers, 'onValuation' | 'onPrice'>,
+  /** `onOpen`: every time a stream opens. What an earlier one sent is no longer current. */
+  handlers: Pick<UpdateHandlers, 'onValuation' | 'onPrice' | 'onOpen'>,
   firstRetryMs = FIRST_RETRY_MS,
 ): ScreenUpdates {
   const [connection, setConnection] = useState<Connection>('connecting');
@@ -34,7 +35,8 @@ export function useScreenUpdates(
     latest.current = handlers;
   });
 
-  const key = request === null ? null : JSON.stringify([request.valuations, request.priceAssets]);
+  // The order of the assets makes no difference to the stream, so reordering the panel keeps it open.
+  const key = request === null ? null : JSON.stringify([request.valuations, [...request.priceAssets].sort()]);
   useEffect(() => {
     if (key === null) return;
     const [valuations, priceAssets] = JSON.parse(key) as [boolean, string[]];
@@ -51,6 +53,7 @@ export function useScreenUpdates(
           onPrice: (frame) => latest.current.onPrice?.(frame),
           onOpen: () => {
             if (ended) return;
+            latest.current.onOpen?.();
             setConnection('live');
             if (lost) setReconnects((n) => n + 1);
             lost = false;

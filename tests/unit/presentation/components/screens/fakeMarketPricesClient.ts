@@ -52,7 +52,10 @@ export interface FakeMarketPrices extends IMarketPricesClient {
   /** What the BFF holds. The rows it answers with follow from it, as the real one's do. */
   book: { rows: Record<string, MarketPriceRow>; collateral: string[]; saved: PanelList | null; revision: number; answer: Partial<MarketPrices> };
   fail: { prices?: Error; list?: Error; save?: Error; catalogue?: Error };
+  /** Set to hold answers back; called for each request of that kind. */
+  hold: { list?: () => Promise<void>; save?: () => Promise<void> };
   priceReads: number;
+  listReads: number;
   saves: { csrfToken: string; expectedRevision: number; value: PanelList }[];
   streams: { request: UpdateRequest; handlers: UpdateHandlers; closed: boolean }[];
   /** Sends on the open stream. */
@@ -70,12 +73,15 @@ export function fakeMarketPrices(): FakeMarketPrices {
     answer: {},
   };
   const fail: FakeMarketPrices['fail'] = {};
+  const hold: FakeMarketPrices['hold'] = {};
   const saves: FakeMarketPrices['saves'] = [];
   const streams: FakeMarketPrices['streams'] = [];
   const last = () => streams.filter((s) => !s.closed).at(-1);
   const fake = {
     book,
     fail,
+    hold,
+    listReads: 0,
     saves,
     streams,
     priceReads: 0,
@@ -98,11 +104,16 @@ export function fakeMarketPrices(): FakeMarketPrices {
       return Object.keys(book.rows).map((symbol) => ({ symbol, name: NAMES[symbol] ?? symbol, collateralStatus: 'MONITOR_ONLY' as const }));
     },
     async getPanelList() {
-      if (fail.list) throw fail.list;
-      return { revision: book.revision, value: book.saved };
+      fake.listReads += 1;
+      const answer = { revision: book.revision, value: book.saved };
+      const error = fail.list;
+      await hold.list?.();
+      if (error) throw error;
+      return answer;
     },
     async savePanelList(csrfToken: string, expectedRevision: number, value: PanelList) {
       saves.push({ csrfToken, expectedRevision, value });
+      await hold.save?.();
       if (fail.save) throw fail.save;
       if (expectedRevision !== book.revision) throw new BffError(409, 'CONFLICT', 'The value has changed', 'c-1', false);
       book.saved = value;

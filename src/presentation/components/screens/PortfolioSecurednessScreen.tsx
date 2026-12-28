@@ -60,9 +60,9 @@ export const LIMITATION_NOTE =
 
 export interface PortfolioSecurednessScreenProps {
   readonly client: IBffClient;
-  readonly csrfToken?: string;
+  readonly csrfToken: string;
   /** Opens Screen I for an asset. */
-  readonly onOpenChart?: (symbol: string) => void;
+  readonly onOpenChart: (symbol: string) => void;
   /** Auto-poll interval (S3 Refresh Expectations: 60 seconds). */
   readonly pollMs?: number;
   /** A request still open after this is cancelled (SC-PS-21: 15 seconds). */
@@ -268,8 +268,8 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 export function PortfolioSecurednessScreen({
   client,
-  csrfToken = '',
-  onOpenChart = () => undefined,
+  csrfToken,
+  onOpenChart,
   pollMs = 60_000,
   timeoutMs = 15_000,
   liveRefreshMs = 30_000,
@@ -375,6 +375,7 @@ export function PortfolioSecurednessScreen({
         setReload((n) => n + 1);
       }
     },
+    onOpen: () => setLivePrices({}),
     onPrice: (frame) => setLivePrices((current) => ({ ...current, [frame.asset]: frame })),
   });
   useEffect(() => {
