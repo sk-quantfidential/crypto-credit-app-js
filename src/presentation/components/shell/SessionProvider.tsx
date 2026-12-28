@@ -16,7 +16,7 @@ export type SessionStatus = 'loading' | 'anonymous' | 'authenticated' | 'ended';
 export interface SessionContextValue {
   readonly status: SessionStatus;
   readonly session: SessionSummary | null;
-  /** From GetSecurityContext; null until known or when it could not be read (the demo area then stays hidden). */
+  /** From GetSecurityContext; null until known or when it could not be read. */
   readonly environment: Environment | null;
   readonly client: IBffClient;
   signIn(returnTo: string): void;
@@ -72,7 +72,7 @@ export function SessionProvider({ children, createClient, navigate }: SessionPro
           const context = await client.getSecurityContext(SHELL_SCREEN_ID);
           if (!cancelled) setEnvironment(context.runtime.environment);
         } catch {
-          // Unknown environment: fail closed (demo area hidden, badge shows UNKNOWN).
+          // Unknown environment: the badge shows UNKNOWN.
         }
       } catch {
         if (!cancelled) setStatus('anonymous');

@@ -1,23 +1,22 @@
 /**
- * App shell scenarios SC-SH-01 to SC-SH-08 (TSE specs/apps/shared/app_shell_screen_spec.md v0.1.1).
+ * App shell scenarios SC-SH-01 to SC-SH-15 (TSE specs/apps/shared/app_shell_screen_spec.md v0.2.0).
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { IBffClient, SecurityContext } from '@/application/ports/IBffClient';
 import { unusedLtvLimitsClient } from '../screens/fakeLtvLimitsClient';
 import type { Environment } from '@/application/shell/screenRegister';
 import type { SessionSummary } from '@/application/shell/session';
 import { AppShell } from '@/presentation/components/shell/AppShell';
-import { DEMO_BANNER_TEXT, DemoBanner } from '@/presentation/components/shell/DemoBanner';
 import { SessionProvider } from '@/presentation/components/shell/SessionProvider';
 
 let mockPath = '/portfolio';
 jest.mock('next/link', () => {
-  return function Link({ children, href, className }: { children: React.ReactNode; href: string; className?: string }) {
+  return function Link({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
     return (
-      <a href={href} className={className}>
+      <a {...props}>
         {children}
       </a>
     );
@@ -145,9 +144,9 @@ describe('app shell', () => {
   it('SC-SH-02: navigation shows only the screens whose view role is held', async () => {
     renderShell(fakeClient(sessionWith(['risk.read'])));
     const nav = await screen.findByRole('navigation', { name: 'Screens' });
-    expect(nav).toHaveTextContent('Drawdown & LTV History');
+    expect(nav).toHaveTextContent('Drawdown');
     expect(nav).toHaveTextContent('LTV Limits & Exceptions');
-    expect(nav).not.toHaveTextContent('Portfolio Securedness');
+    expect(nav).not.toHaveTextContent('Portfolio Overview');
   });
 
   it('SC-SH-03: a screen opened without its view role shows not-authorised and no content', async () => {
@@ -184,22 +183,7 @@ describe('app shell', () => {
     expect(document.cookie).toBe('');
   });
 
-  it('SC-SH-07: the demo area is hidden in Production', async () => {
-    mockPath = '/demo';
-    renderShell(fakeClient(sessionWith(['risk.read']), 'PRODUCTION'));
-    expect(await screen.findByText('Page not found')).toBeInTheDocument();
-    expect(screen.queryByText('screen content')).toBeNull();
-    expect(screen.getByRole('navigation', { name: 'Screens' })).not.toHaveTextContent('Demo');
-  });
-
-  it('SC-SH-07: the demo area is offered in Development, with its banner', async () => {
-    mockPath = '/demo';
-    renderShell(fakeClient(sessionWith(['risk.read']), 'DEVELOPMENT'), jest.fn(), <DemoBanner />);
-    expect(await screen.findByText(DEMO_BANNER_TEXT)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('navigation', { name: 'Screens' })).toHaveTextContent('Demo'));
-  });
-
-  it.each(['/portfolio', '/history', '/margin', '/demo', '/demo/drawdown'])(
+  it.each(['/portfolio', '/history', '/margin', '/unknown'])(
     'SC-SH-08: %s shows the Security Context control and opens the panel for its screen ID',
     async (path) => {
       mockPath = path;
@@ -211,6 +195,92 @@ describe('app shell', () => {
       await waitFor(() => expect(fake.calls).toContain(`security-context:${expected}`));
     },
   );
+
+  describe('navigation layout', () => {
+    const nav = () => screen.getByRole('navigation', { name: 'Screens' });
+    const labels = () => within(nav()).getAllByRole('link').map((link) => link.getAttribute('aria-label'));
+    const roles = ['risk.portfolio.read', 'risk.read'];
+    const arrange = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Arrange navigation' }));
+      return screen.getByRole('dialog', { name: 'Arrange navigation' });
+    };
+
+    it('SC-SH-09: is on the left with labels in register order, and marks the current screen', async () => {
+      mockPath = '/history';
+      renderShell(fakeClient(sessionWith(roles)));
+      await screen.findByText('screen content');
+      expect(nav()).toHaveAttribute('data-position', 'LEFT');
+      expect(screen.getByRole('banner')).not.toContainElement(nav());
+      expect(labels()).toEqual(['Portfolio Overview', 'Drawdown', 'LTV Limits & Exceptions']);
+      expect(screen.getByRole('link', { name: 'Drawdown' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: 'Portfolio Overview' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('SC-SH-10: moves into the header when Top is picked', async () => {
+      renderShell(fakeClient(sessionWith(roles)));
+      fireEvent.click(within(await arrange()).getByRole('radio', { name: 'Top' }));
+      expect(nav()).toHaveAttribute('data-position', 'TOP');
+      expect(screen.getByRole('banner')).toContainElement(nav());
+    });
+
+    it('SC-SH-11: collapses to short codes that keep their full accessible names, and expands again', async () => {
+      renderShell(fakeClient(sessionWith(roles)));
+      fireEvent.click(await screen.findByRole('button', { name: 'Collapse navigation' }));
+      expect(screen.getByRole('link', { name: 'Drawdown' })).toHaveTextContent('DD');
+      expect(screen.getByRole('link', { name: 'Drawdown' })).toHaveAttribute('title', 'Drawdown');
+      fireEvent.click(screen.getByRole('button', { name: 'Expand navigation' }));
+      expect(screen.getByRole('link', { name: 'Drawdown' })).not.toHaveTextContent('DD');
+    });
+
+    it('SC-SH-12: hides and reorders screens, and a hidden screen still opens by its URL', async () => {
+      mockPath = '/margin';
+      renderShell(fakeClient(sessionWith(roles)));
+      const dialog = within(await arrange());
+      fireEvent.click(dialog.getByRole('checkbox', { name: 'LTV Limits & Exceptions' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Move Drawdown up' }));
+      expect(labels()).toEqual(['Drawdown', 'Portfolio Overview']);
+      expect(screen.getByText('screen content')).toBeInTheDocument();
+    });
+
+    it('lists only permitted screens in the Arrange panel', async () => {
+      mockPath = '/history';
+      renderShell(fakeClient(sessionWith(['risk.read'])));
+      const dialog = within(await arrange());
+      expect(dialog.queryByRole('checkbox', { name: 'Portfolio Overview' })).toBeNull();
+    });
+
+    it('SC-SH-13, SC-SH-14: Reset restores the defaults, and browser storage stays empty throughout', async () => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+      renderShell(fakeClient(sessionWith(roles)));
+      const dialog = within(await arrange());
+      fireEvent.click(dialog.getByRole('radio', { name: 'Top' }));
+      fireEvent.click(dialog.getByRole('checkbox', { name: 'Drawdown' }));
+      expect(labels()).toEqual(['Portfolio Overview', 'LTV Limits & Exceptions']);
+      fireEvent.click(dialog.getByRole('button', { name: 'Reset' }));
+      expect(nav()).toHaveAttribute('data-position', 'LEFT');
+      expect(labels()).toEqual(['Portfolio Overview', 'Drawdown', 'LTV Limits & Exceptions']);
+      expect(window.localStorage.length).toBe(0);
+      expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('closes the Arrange panel on Escape and returns focus to its control', async () => {
+      renderShell(fakeClient(sessionWith(roles)));
+      const control = await screen.findByRole('button', { name: 'Arrange navigation' });
+      control.focus();
+      fireEvent.click(control);
+      fireEvent.keyDown(screen.getByRole('dialog', { name: 'Arrange navigation' }), { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'Arrange navigation' })).toBeNull();
+      expect(control).toHaveFocus();
+    });
+
+    it('SC-SH-15: loading the app clears the old proof-of-concept entries', async () => {
+      window.localStorage.setItem('risk-engine:loans', 'old');
+      renderShell(fakeClient(sessionWith(roles)));
+      await screen.findByText('screen content');
+      expect(window.localStorage.getItem('risk-engine:loans')).toBeNull();
+    });
+  });
 
   it('shows the environment badge from the security context', async () => {
     renderShell(fakeClient(sessionWith(['risk.read']), 'STAGING'));
