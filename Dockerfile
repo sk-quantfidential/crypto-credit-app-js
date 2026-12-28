@@ -15,6 +15,8 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
+# The digit font's licence travels with every copy of the font (SIL OFL 1.1, condition 2).
+COPY --from=build --chown=node:node /app/src/app/fonts/roboto-mono-LICENSE.txt ./licenses/
 USER node
 EXPOSE 3000
 CMD ["node_modules/.bin/next", "start"]
