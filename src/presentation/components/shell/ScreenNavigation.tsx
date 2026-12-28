@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import React from 'react';
-import type { ScreenEntry } from '@/application/shell/screenRegister';
+import type { NavigationScreen } from '@/application/shell/screenRegister';
 
 export interface ScreenNavigationProps {
-  readonly screens: readonly ScreenEntry[];
+  readonly screens: readonly NavigationScreen[];
   readonly pathname: string;
   readonly position: 'LEFT' | 'TOP';
   readonly collapsed: boolean;
@@ -39,20 +39,20 @@ export function ScreenNavigation(props: ScreenNavigationProps) {
             <Link
               key={s.screenId}
               href={s.path}
-              aria-label={s.navLabel}
+              aria-label={s.navigation.label}
               aria-current={active ? 'page' : undefined}
-              title={narrow ? s.navLabel : undefined}
+              title={narrow ? s.navigation.label : undefined}
               className={`px-3 py-2 rounded font-mono text-sm ${
                 active ? 'bg-primary text-background font-bold' : 'text-text-secondary hover:text-primary'
               }`}
             >
               {narrow ? (
                 <>
-                  <span className="md:hidden">{s.navLabel}</span>
-                  <span className="hidden md:inline">{s.shortCode}</span>
+                  <span className="md:hidden">{s.navigation.label}</span>
+                  <span className="hidden md:inline">{s.navigation.shortCode}</span>
                 </>
               ) : (
-                s.navLabel
+                s.navigation.label
               )}
             </Link>
           );

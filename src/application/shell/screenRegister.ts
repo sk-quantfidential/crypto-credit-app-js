@@ -13,23 +13,28 @@ export const SHELL_SCREEN_ID = 'Screen-SHELL';
 export interface ScreenEntry {
   readonly screenId: string;
   readonly name: string;
-  /** What the navigation calls the screen; the screen's own name does not change. */
-  readonly navLabel: string;
-  /** Shown when the left navigation is collapsed. */
-  readonly shortCode: string;
   readonly path: string;
   readonly viewRole: string;
   /** Milestone that builds the screen; until then its route is a placeholder. */
   readonly builtIn: string;
+  /** Absent for a screen that is reached from another one and has no navigation entry of its own. */
+  readonly navigation?: {
+    /** What the navigation calls the screen; the screen's own name does not change. */
+    readonly label: string;
+    /** Shown when the left navigation is collapsed. */
+    readonly shortCode: string;
+  };
 }
 
-/** MVP screens, in navigation order. Screen A is the home screen. */
+/** A screen with a navigation entry. */
+export type NavigationScreen = ScreenEntry & Required<Pick<ScreenEntry, 'navigation'>>;
+
+/** MVP screens; those with a navigation entry are in navigation order. Screen A is the home screen. */
 export const MVP_SCREENS: readonly ScreenEntry[] = [
   {
     screenId: 'Screen A',
     name: 'Portfolio Securedness',
-    navLabel: 'Portfolio Overview',
-    shortCode: 'PO',
+    navigation: { label: 'Portfolio Overview', shortCode: 'PO' },
     path: '/portfolio',
     viewRole: 'risk.portfolio.read',
     builtIn: 'screens-a-f',
@@ -37,8 +42,7 @@ export const MVP_SCREENS: readonly ScreenEntry[] = [
   {
     screenId: 'Screen F',
     name: 'Drawdown & LTV History',
-    navLabel: 'Drawdown',
-    shortCode: 'DD',
+    navigation: { label: 'Drawdown', shortCode: 'DD' },
     path: '/history',
     viewRole: 'risk.read',
     builtIn: 'screens-a-f',
@@ -46,11 +50,18 @@ export const MVP_SCREENS: readonly ScreenEntry[] = [
   {
     screenId: 'Screen G',
     name: 'LTV Limits & Exceptions',
-    navLabel: 'LTV Limits & Exceptions',
-    shortCode: 'LL',
+    navigation: { label: 'LTV Limits & Exceptions', shortCode: 'LL' },
     path: '/margin',
     viewRole: 'risk.read',
     builtIn: 'screen-g-workflow',
+  },
+  {
+    // The asset chart, reached from the Market Prices panel on Screen A.
+    screenId: 'Screen I',
+    name: 'Asset Prices',
+    path: '/market-prices',
+    viewRole: 'risk.read',
+    builtIn: 'real-market-data',
   },
 ];
 
@@ -68,8 +79,8 @@ export function screenForPath(path: string): ScreenEntry | undefined {
 }
 
 /** Navigation entries for a session: only screens whose view role it holds (SC-SH-02). */
-export function visibleScreens(roles: readonly string[]): ScreenEntry[] {
-  return MVP_SCREENS.filter((s) => roles.includes(s.viewRole));
+export function visibleScreens(roles: readonly string[]): NavigationScreen[] {
+  return MVP_SCREENS.filter((s): s is NavigationScreen => s.navigation !== undefined && roles.includes(s.viewRole));
 }
 
 /** The screen ID to ask the Security Context panel about for a route. */

@@ -5,7 +5,7 @@
  * per-user preferences store exists; it must not be written to browser storage (SC-SH-14).
  */
 
-import type { ScreenEntry } from './screenRegister';
+import type { NavigationScreen } from './screenRegister';
 
 export interface NavigationLayout {
   readonly position: 'LEFT' | 'TOP';
@@ -19,8 +19,8 @@ export interface NavigationLayout {
 export const DEFAULT_LAYOUT: NavigationLayout = { position: 'LEFT', collapsed: false, order: [], hidden: [] };
 
 /** All given screens in the user's order. Unknown IDs in the layout are ignored. */
-export function orderedScreens(screens: readonly ScreenEntry[], layout: NavigationLayout): ScreenEntry[] {
-  const rank = (s: ScreenEntry) => {
+export function orderedScreens(screens: readonly NavigationScreen[], layout: NavigationLayout): NavigationScreen[] {
+  const rank = (s: NavigationScreen) => {
     const index = layout.order.indexOf(s.screenId);
     return index === -1 ? layout.order.length : index;
   };
@@ -28,13 +28,13 @@ export function orderedScreens(screens: readonly ScreenEntry[], layout: Navigati
 }
 
 /** The screens the navigation lists: in the user's order, without the hidden ones. */
-export function listedScreens(screens: readonly ScreenEntry[], layout: NavigationLayout): ScreenEntry[] {
+export function listedScreens(screens: readonly NavigationScreen[], layout: NavigationLayout): NavigationScreen[] {
   return orderedScreens(screens, layout).filter((s) => !layout.hidden.includes(s.screenId));
 }
 
 /** Moves a screen one place among the screens the user may see. At either end the layout is unchanged. */
 export function moveScreen(
-  screens: readonly ScreenEntry[],
+  screens: readonly NavigationScreen[],
   layout: NavigationLayout,
   screenId: string,
   direction: 'UP' | 'DOWN',

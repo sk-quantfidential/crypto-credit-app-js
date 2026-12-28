@@ -250,19 +250,33 @@ describe('FetchBffClient', () => {
     expect(fetch.mock.calls[0][1]?.signal).toBe(controller.signal);
   });
 
-  it('listens for the stream\'s named valuation events', () => {
+  it('opens one stream for the page and reads its named events (E3)', () => {
     const listeners: Record<string, (event: Event) => void> = {};
     const source = {
       addEventListener: (name: string, fn: (event: Event) => void) => {
         listeners[name] = fn;
       },
+      onopen: null as (() => void) | null,
       onerror: null as (() => void) | null,
+      readyState: 0,
       close: jest.fn(),
     };
-    const frames: unknown[] = [];
-    const errors = jest.fn();
-    const client = new FetchBffClient({ eventSource: () => source as unknown as EventSource });
-    const stream = client.streamCollateralValuations((f) => frames.push(f), errors);
+    const urls: string[] = [];
+    const client = new FetchBffClient({
+      eventSource: (url) => {
+        urls.push(url);
+        return source as unknown as EventSource;
+      },
+    });
+    const valuations: unknown[] = [];
+    const prices: unknown[] = [];
+    const lost: boolean[] = [];
+    const onOpen = jest.fn();
+    const stream = client.streamUpdates(
+      { valuations: true, priceAssets: ['BTC', 'XRP'] },
+      { onValuation: (f) => valuations.push(f), onPrice: (f) => prices.push(f), onOpen, onLost: (r) => lost.push(r) },
+    );
+    expect(urls).toEqual(['/api/v1/stream/updates?topics=valuations&topics=prices&assets=BTC&assets=XRP']);
     listeners.valuation({
       data: JSON.stringify({
         loan_id: 'LOAN-001',
@@ -276,7 +290,7 @@ describe('FetchBffClient', () => {
       }),
     } as MessageEvent);
     listeners.valuation({ data: 'not json' } as MessageEvent);
-    expect(frames).toEqual([
+    expect(valuations).toEqual([
       {
         loanId: 'LOAN-001',
         asset: 'BTC',
@@ -288,8 +302,64 @@ describe('FetchBffClient', () => {
         stale: false,
       },
     ]);
-    expect(errors).toHaveBeenCalledTimes(1);
+    listeners.price({
+      data: '{"asset":"XRP","price":"0.512300","last_trade_price":null,"source":"coinbase","event_time":"2026-12-14T09:00:00Z","stale":true,"divergent":false}',
+    } as MessageEvent);
+    expect(prices).toEqual([
+      { asset: 'XRP', price: '0.512300', lastTradePrice: null, source: 'coinbase', eventTime: '2026-12-14T09:00:00Z', stale: true, divergent: false },
+    ]);
+    source.onopen?.();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    source.onerror?.();
+    source.readyState = 2;
+    source.onerror?.();
+    expect(lost).toEqual([true, false]);
     stream.close();
     expect(source.close).toHaveBeenCalled();
+  });
+
+  it('leaves the prices out of the stream when there is nothing to price', () => {
+    const urls: string[] = [];
+    const client = new FetchBffClient({
+      eventSource: (url) => {
+        urls.push(url);
+        return { addEventListener: () => undefined, close: () => undefined } as unknown as EventSource;
+      },
+    });
+    client.streamUpdates({ valuations: true, priceAssets: [] }, {});
+    expect(urls).toEqual(['/api/v1/stream/updates?topics=valuations']);
+  });
+
+  it('reads market prices with every amount still a string', async () => {
+    const asset = {
+      symbol: 'BTC', name: 'Bitcoin', collateral_status: 'ACCEPTED', available: true, removable: false,
+      inclusion: 'LOAN_COLLATERAL', price: '95123.450', price_decimals: 2, price_event_time: '2026-12-14T09:00:00Z',
+      stale: false, divergent: false, source: 'deribit', last_trade_price: null, change_24h_pct: 1.24,
+      close_24h_ago: '93958.36', low_24h: '93000', high_24h: '96000', volume_24h: null, loan_count: 4,
+      other_policy_loan_count: 1, collateral_value: '65000000.00', min_fall_to_margin_call_pct: 15.02,
+      past_maintenance_loan_count: 0, loan_figures_stale: false,
+    };
+    const fetchFn = jest.fn(async () => respond(200, {
+      timestamp: '2026-12-14T09:00:01Z', list_revision: 3, columns: ['PRICE', 'A_LATER_COLUMN', 'LOANS'],
+      loan_data_status: 'AVAILABLE', assets: [asset],
+    }));
+    const result = await new FetchBffClient({ fetch: fetchFn }).getMarketPrices();
+    expect(result).toMatchObject({ listRevision: 3, columns: ['PRICE', 'LOANS'], loanDataStatus: 'AVAILABLE' });
+    expect(result.assets[0]).toMatchObject({ price: '95123.450', close24hAgo: '93958.36', pastMaintenanceLoanCount: 0, volume24h: null });
+  });
+
+  it('saves the asset list with the CSRF token and the revision it was made from', async () => {
+    const calls: [string, RequestInit | undefined][] = [];
+    const client = new FetchBffClient({
+      fetch: async (input, init) => {
+        calls.push([input, init]);
+        return respond(200, { key: 'market_prices_panel', revision: 4, value: { assets: ['XRP'], columns: ['PRICE'] } });
+      },
+    });
+    const saved = await client.savePanelList('csrf-1', 3, { assets: ['XRP'], columns: ['PRICE'] });
+    expect(calls[0][0]).toBe('/api/v1/preferences/market_prices_panel');
+    expect(calls[0][1]).toMatchObject({ method: 'PUT', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'csrf-1' } });
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ expected_revision: 3, value: { assets: ['XRP'], columns: ['PRICE'] } });
+    expect(saved).toEqual({ revision: 4, value: { assets: ['XRP'], columns: ['PRICE'] } });
   });
 });

@@ -215,6 +215,9 @@ describe('Screen A, Portfolio Securedness', () => {
   it('spot prices tick from the valuation stream', async () => {
     const client = show();
     await screen.findAllByTestId('loan-row');
+    // The page opens its one stream once the Market Prices panel knows its assets.
+    await waitFor(() => expect(client.streams).toHaveLength(1));
+    expect(client.streams[0].request).toEqual({ valuations: true, priceAssets: ['XRP', 'BTC', 'ETH', 'SOL'] });
     act(() =>
       client.emit({
         loanId: 'LOAN-001',
@@ -230,5 +233,24 @@ describe('Screen A, Portfolio Securedness', () => {
     const spot = within(screen.getAllByTestId('loan-row')[0]).getByTestId('spot-price');
     expect(spot).toHaveTextContent('$96,123.45');
     expect(spot).toHaveAttribute('data-live', 'true');
+  });
+
+  it('hosts the Market Prices panel between the summary and the loans', async () => {
+    show();
+    await screen.findAllByTestId('price-row');
+    expect(screen.getAllByRole('region').slice(0, 3).map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Portfolio summary',
+      'Market prices',
+      'Loans',
+    ]);
+  });
+
+  it('SC-AP-12: without prices for the panel, the loans and their stream still work', async () => {
+    const client = fakeScreenClient();
+    client.fail.prices = bffError(503, 'DEPENDENCY_UNAVAILABLE');
+    show(client);
+    expect(await screen.findByText(/Prices are unavailable/)).toBeInTheDocument();
+    expect(screen.getAllByTestId('loan-row')).toHaveLength(2);
+    expect(client.streams.at(-1)?.request).toEqual({ valuations: true, priceAssets: [] });
   });
 });

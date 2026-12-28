@@ -1,7 +1,6 @@
 /** A controllable IBffClient for the Screen A and F tests. */
 
 import type {
-  CollateralValuation,
   ConcentrationAnalysis,
   DrawdownAnalysis,
   DrawdownQuery,
@@ -14,6 +13,7 @@ import type {
   SecurednessQuery,
 } from '@/application/dtos/screens';
 import { BffError, type IBffClient } from '@/application/ports/IBffClient';
+import { fakeMarketPrices, type FakeMarketPrices } from './fakeMarketPricesClient';
 import { unusedLtvLimitsClient } from './fakeLtvLimitsClient';
 
 export function row(overrides: Partial<LoanSecurednessRow> = {}): LoanSecurednessRow {
@@ -174,7 +174,7 @@ export const DRAWDOWNS: DrawdownAnalysis = {
 
 type Answer<T> = T | BffError | 'hang';
 
-export interface FakeScreenClient extends IBffClient {
+export interface FakeScreenClient extends IBffClient, FakeMarketPrices {
   securednessCalls: SecurednessQuery[];
   ltvCalls: LtvQuery[];
   drawdownCalls: DrawdownQuery[];
@@ -184,7 +184,6 @@ export interface FakeScreenClient extends IBffClient {
   ltv: Answer<LtvTimeSeries>[];
   drawdowns: Answer<DrawdownAnalysis>[];
   marginCalls: Answer<MarginCallHistory>[];
-  emit(frame: CollateralValuation): void;
 }
 
 function answer<T>(queue: Answer<T>[], fallback: Answer<T>, signal?: AbortSignal): Promise<T> {
@@ -196,7 +195,6 @@ function answer<T>(queue: Answer<T>[], fallback: Answer<T>, signal?: AbortSignal
 }
 
 export function fakeScreenClient(): FakeScreenClient {
-  let onFrame: ((frame: CollateralValuation) => void) | null = null;
   const fake: FakeScreenClient = {
     securednessCalls: [],
     ltvCalls: [],
@@ -207,17 +205,13 @@ export function fakeScreenClient(): FakeScreenClient {
     ltv: [LTV],
     drawdowns: [DRAWDOWNS],
     marginCalls: [MARGIN_CALLS],
-    emit: (frame) => onFrame?.(frame),
+    ...fakeMarketPrices(),
     ...unusedLtvLimitsClient(),
     getSession: async () => null,
     getSecurityContext: async () => {
       throw new Error('not used');
     },
     logout: async () => null,
-    streamCollateralValuations: (handler) => {
-      onFrame = handler;
-      return { close: () => (onFrame = null) };
-    },
     getPortfolioSecuredness: (query, signal) => {
       fake.securednessCalls.push(query);
       if (signal) fake.signals.push(signal);

@@ -15,10 +15,11 @@ not a source: do not bring back its values, names or rules from git history.
 
 ```
 src/
-├── app/                       # Routes: /portfolio (Screen A), /history (Screen F), /margin (Screen G), sign-in pages
+├── app/                       # Routes: /portfolio (Screen A), /history (Screen F), /margin (Screen G),
+│                              #   /market-prices/[symbol] (Screen I), sign-in pages
 ├── domain/value-objects/      # Decimal: exact money and prices
 ├── application/
-│   ├── ports/                 # IBffClient, IPasskeyAuthenticator
+│   ├── ports/                 # IBffClient, IMarketPricesClient, IPasskeyAuthenticator
 │   ├── dtos/, screens/        # Screen data and presentation logic
 │   └── shell/                 # Screen register, session, navigation layout
 ├── infrastructure/

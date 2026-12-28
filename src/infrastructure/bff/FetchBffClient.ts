@@ -8,8 +8,6 @@ import {
   type IBffClient,
   type ILtvLimitsClient,
   type SecurityContext,
-  type ValuationFrame,
-  type ValuationStream,
 } from '@/application/ports/IBffClient';
 import type {
   CollateralValuation,
@@ -29,6 +27,15 @@ import type {
   DimensionStatus,
   SecurednessQuery,
 } from '@/application/dtos/screens';
+import type {
+  CatalogueAsset,
+  MarketPrices,
+  PanelList,
+  SavedPanelList,
+  UpdateHandlers,
+  UpdateRequest,
+} from '@/application/dtos/marketPrices';
+import type { UpdateStream } from '@/application/ports/IMarketPricesClient';
 import {
   LIMIT_FIELDS,
   type ApprovalChallenge,
@@ -50,8 +57,13 @@ import {
 } from '@/application/dtos/ltvLimits';
 import { BFF_PREFIX, type SessionSummary } from '@/application/shell/session';
 import type { Environment } from '@/application/shell/screenRegister';
+import { list, num, numOrNull, obj, str, strOrNull, strs, type Json } from './json';
+import { parseCatalogue, parseMarketPrices, parsePanelList, parsePriceFrame } from './marketPrices';
 
-type Json = Record<string, unknown>;
+const PANEL_LIST_PATH = '/preferences/market_prices_panel';
+
+/** EventSource.CLOSED, which test environments without EventSource lack. */
+const EVENT_SOURCE_CLOSED = 2;
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -76,38 +88,6 @@ async function toError(response: Response): Promise<BffError> {
     response.headers.get('x-correlation-id') ?? (typeof body.correlation_id === 'string' ? body.correlation_id : null),
     body.retryable === true,
   );
-}
-
-function str(v: unknown): string {
-  return typeof v === 'string' ? v : '';
-}
-
-function strOrNull(v: unknown): string | null {
-  return typeof v === 'string' ? v : null;
-}
-
-function strs(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-}
-
-function obj(v: unknown): Json {
-  return v !== null && typeof v === 'object' ? (v as Json) : {};
-}
-
-function num(v: unknown): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
-}
-
-function numOrNull(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
-}
-
-function list(v: unknown): Json[] {
-  return Array.isArray(v) ? v.map(obj) : [];
-}
-
-function strings(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 }
 
 function counts(v: unknown): Record<string, number> {
@@ -159,14 +139,14 @@ export function parsePortfolioSecuredness(raw: Json): PortfolioSecuredness {
       liquidationHorizonHours: numOrNull(r.liquidation_horizon_hours),
       riskState: str(r.risk_state) as RiskState,
       riskStateComplete: r.risk_state_complete === true,
-      riskStateDrivers: strings(r.risk_state_drivers),
+      riskStateDrivers: strs(r.risk_state_drivers),
       riskReview: str(r.risk_review) as RiskReview,
       riskDimensions: list(r.risk_dimensions).map((d) => ({
         dimension: str(d.dimension),
         status: str(d.status) as DimensionStatus,
         reason: str(d.reason),
         operationStatus: strOrNull(d.operation_status),
-        flags: strings(d.flags),
+        flags: strs(d.flags),
         asOf: strOrNull(d.as_of),
       })),
       securednessChange24h: numOrNull(r.securedness_change_24h),
@@ -580,19 +560,50 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
     return strOrNull(body.end_session_url);
   }
 
-  streamCollateralValuations(onFrame: (frame: ValuationFrame) => void, onError: () => void): ValuationStream {
-    const source = this.eventSourceFn(`${BFF_PREFIX}/stream/collateral-valuations`);
-    // The BFF names its events (`valuation`, `heartbeat`), so they do not reach onmessage.
-    source.addEventListener('valuation', (event: Event) => {
-      try {
-        // Decimal fields are strings on the wire, so JSON.parse keeps them exact.
-        onFrame(parseValuation(obj(JSON.parse((event as MessageEvent<string>).data))));
-      } catch {
-        onError();
-      }
-    });
-    source.onerror = () => onError();
+  streamUpdates(request: UpdateRequest, handlers: UpdateHandlers): UpdateStream {
+    const topics = [...(request.valuations ? ['valuations'] : []), ...(request.priceAssets.length > 0 ? ['prices'] : [])];
+    const source = this.eventSourceFn(
+      `${BFF_PREFIX}/stream/updates${queryString({ topics, assets: request.priceAssets })}`,
+    );
+    // The BFF names its events, so they do not reach onmessage. Decimal fields are strings on the wire, so JSON.parse
+    // keeps them exact. An event that cannot be read is dropped: the next one, or the next read, replaces it.
+    const listen = (name: string, handle: (data: Json) => void) =>
+      source.addEventListener(name, (event: Event) => {
+        let data: Json;
+        try {
+          data = obj(JSON.parse((event as MessageEvent<string>).data));
+        } catch {
+          return;
+        }
+        handle(data);
+      });
+    listen('valuation', (data) => handlers.onValuation?.(parseValuation(data)));
+    listen('price', (data) => handlers.onPrice?.(parsePriceFrame(data)));
+    source.onopen = () => handlers.onOpen?.();
+    // The browser reconnects by itself after a dropped connection, but not after an error answer.
+    source.onerror = () => handlers.onLost?.(source.readyState !== EVENT_SOURCE_CLOSED);
     return { close: () => source.close() };
+  }
+
+  async getMarketPrices(signal?: AbortSignal): Promise<MarketPrices> {
+    return parseMarketPrices(await this.call('/market-prices', { signal }));
+  }
+
+  async getAssetCatalogue(signal?: AbortSignal): Promise<readonly CatalogueAsset[]> {
+    return parseCatalogue(await this.call('/market-prices/catalogue', { signal }));
+  }
+
+  async getPanelList(signal?: AbortSignal): Promise<SavedPanelList> {
+    return parsePanelList(await this.call(PANEL_LIST_PATH, { signal }));
+  }
+
+  async savePanelList(csrfToken: string, expectedRevision: number, value: PanelList): Promise<SavedPanelList> {
+    const raw = await this.call(PANEL_LIST_PATH, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ expected_revision: expectedRevision, value }),
+    });
+    return parsePanelList(raw);
   }
 
   async getPortfolioSecuredness(query: SecurednessQuery, signal?: AbortSignal): Promise<PortfolioSecuredness> {

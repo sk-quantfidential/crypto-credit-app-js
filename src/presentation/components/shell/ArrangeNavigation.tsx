@@ -8,11 +8,11 @@ import {
   toggleHidden,
   type NavigationLayout,
 } from '@/application/shell/navigationLayout';
-import type { ScreenEntry } from '@/application/shell/screenRegister';
+import type { NavigationScreen } from '@/application/shell/screenRegister';
 
 export interface ArrangeNavigationProps {
   /** The screens this user may see, hidden or not. */
-  readonly screens: readonly ScreenEntry[];
+  readonly screens: readonly NavigationScreen[];
   readonly layout: NavigationLayout;
   readonly onChange: (layout: NavigationLayout) => void;
   readonly onClose: () => void;
@@ -68,12 +68,12 @@ export function ArrangeNavigation({ screens, layout, onChange, onClose }: Arrang
                 checked={!layout.hidden.includes(s.screenId)}
                 onChange={() => onChange(toggleHidden(layout, s.screenId))}
               />
-              {s.navLabel}
+              {s.navigation.label}
             </label>
             <span className="flex gap-1">
               <button
                 type="button"
-                aria-label={`Move ${s.navLabel} up`}
+                aria-label={`Move ${s.navigation.label} up`}
                 aria-disabled={index === 0} // not `disabled`, which would drop keyboard focus
                 onClick={() => onChange(moveScreen(screens, layout, s.screenId, 'UP'))}
                 className={SMALL_BUTTON}
@@ -82,7 +82,7 @@ export function ArrangeNavigation({ screens, layout, onChange, onClose }: Arrang
               </button>
               <button
                 type="button"
-                aria-label={`Move ${s.navLabel} down`}
+                aria-label={`Move ${s.navigation.label} down`}
                 aria-disabled={index === ordered.length - 1}
                 onClick={() => onChange(moveScreen(screens, layout, s.screenId, 'DOWN'))}
                 className={SMALL_BUTTON}
