@@ -1,5 +1,5 @@
 /**
- * Screen F margin call panels (TSE app_drawdown_ltv_history_screen_spec.md v0.4.1 SC-DH-05 to 08 and S7 Margin Call
+ * Screen F margin call panels (TSE app_drawdown_ltv_history_screen_spec.md v0.6.0 SC-DH-01e, 05 to 08 and S7 Margin Call
  * Outcome Colours). Display logic only: the BFF counts, rates, bins and segments.
  */
 
@@ -14,13 +14,20 @@ export interface OutcomeStyle {
 }
 
 export const OUTCOME_STYLE: Readonly<Record<MarginCallOutcome, OutcomeStyle>> = {
-  OPEN: { label: 'Open', colour: '#e74c3c', hollow: true, icon: '\u25cb' },
+  OPEN: { label: 'Open, nothing received', colour: '#ff6b76', hollow: true, icon: '\u25cb' },
   PARTIALLY_CURED: { label: 'Partially cured (open)', colour: '#f39c12', hollow: false, icon: '\u25d1' },
-  CURED: { label: 'Cured', colour: '#27ae60', hollow: false, icon: '\u2713' },
-  LIQUIDATED: { label: 'Liquidated', colour: '#e74c3c', hollow: false, icon: '\u2715' },
-  DEFAULT: { label: 'Default', colour: '#1a1a1a', hollow: false, icon: '\u2620' },
+  CURED: { label: 'Cured', colour: '#2ecc71', hollow: false, icon: '\u2713' },
+  LIQUIDATED: { label: 'Liquidated', colour: '#ff6b76', hollow: false, icon: '\u2715' },
+  DEFAULT: { label: 'Default', colour: '#e8ecf0', hollow: false, icon: '\u2620' },
   CLEARED_BY_EXCEPTION: { label: 'Cleared by exception', colour: '#95a5a6', hollow: false, icon: '\u2013' },
 };
+
+/** A call to review is orange with a question mark, whatever its outcome (S7). */
+export function callStyle(call: { readonly outcome: MarginCallOutcome; readonly needsReview: boolean }): OutcomeStyle {
+  return call.needsReview
+    ? { label: 'Needs review', colour: '#f4a261', hollow: true, icon: '?' }
+    : OUTCOME_STYLE[call.outcome];
+}
 
 export const SEGMENT_LABEL: Readonly<Record<BorrowerSegmentName, string>> = {
   PROACTIVE: 'Proactive',

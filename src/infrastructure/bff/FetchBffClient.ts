@@ -17,8 +17,16 @@ import type {
   DrawdownAnalysis,
   DrawdownBin,
   DrawdownQuery,
+  EventEffect,
+  HistoryInterval,
+  HistoryStatus,
+  LtvPoint,
   LtvQuery,
   LtvTimeSeries,
+  MarginDistanceQuery,
+  MarginDistanceSeries,
+  MarginLevelSet,
+  TimePeriod,
   BorrowerSegmentName,
   MarginCallHistory,
   MarginCallOutcome,
@@ -208,35 +216,109 @@ export function parseConcentration(raw: Json): ConcentrationAnalysis {
   };
 }
 
-export function parseLtvTimeSeries(raw: Json): LtvTimeSeries {
-  const levels = obj(raw.margin_levels);
+function historyStatus(v: unknown): HistoryStatus {
+  return v === 'LOADING' ? 'LOADING' : 'READY';
+}
+
+function interval(v: unknown): HistoryInterval {
+  return v === '1h' ? '1h' : '1d';
+}
+
+function levels(raw: Json): MarginLevelSet {
   return {
-    loanId: strOrNull(raw.loan_id),
+    refundLtv: numOrNull(raw.refund_ltv),
+    initialLtv: num(raw.initial_ltv),
+    maintenanceMarginLtv: num(raw.maintenance_margin_ltv),
+    liquidationTriggerLtv: num(raw.liquidation_trigger_ltv),
+  };
+}
+
+function periods(v: unknown): TimePeriod[] {
+  return list(v).map((p) => ({ start: str(p.start), end: str(p.end) }));
+}
+
+function eventEffect(raw: Json): EventEffect {
+  return {
+    effectiveAt: str(raw.effective_at),
+    quantityChange: strOrNull(raw.quantity_change),
+    balanceChange: strOrNull(raw.balance_change),
+    termSheetVersion: strOrNull(raw.term_sheet_version),
+  };
+}
+
+export function parseLtvTimeSeries(raw: Json): LtvTimeSeries {
+  return {
+    loanId: str(raw.loan_id),
     asset: str(raw.asset),
-    startDate: str(raw.start_date),
-    endDate: str(raw.end_date),
     lastSnapshotTimestamp: strOrNull(raw.last_snapshot_timestamp),
-    marginLevels: {
-      initialLtv: num(levels.initial_ltv),
-      maintenanceMarginLtv: num(levels.maintenance_margin_ltv),
-      liquidationTriggerLtv: num(levels.liquidation_trigger_ltv),
-    },
-    series: list(raw.ltv_series).map((p) => ({
-      date: str(p.date),
-      ltv: num(p.ltv),
-      collateralValue: str(p.collateral_value),
-      loanBalance: str(p.loan_balance),
+    closedAt: strOrNull(raw.closed_at),
+    interval: interval(raw.interval),
+    ltvBalanceBasis: str(raw.ltv_balance_basis),
+    levelSteps: list(raw.level_steps).map((s) => ({
+      ...levels(s),
+      from: str(s.from),
+      maintenancePrice: str(s.maintenance_price),
+      liquidationPrice: str(s.liquidation_price),
     })),
+    series: list(raw.ltv_series).map((p) => ({
+      time: str(p.time),
+      point: str(p.point) as LtvPoint['point'],
+      ltv: num(p.ltv),
+      collateralPrice: str(p.collateral_price),
+      collateralQuantity: str(p.collateral_quantity),
+      loanBalance: str(p.loan_balance),
+      calculated: p.calculated === true,
+      distancePct: num(p.distance_pct),
+      dayHighLtv: numOrNull(p.day_high_ltv),
+      dayHighTime: strOrNull(p.day_high_time),
+    })),
+    loanEvents: list(raw.loan_events).map((e) => ({
+      ...eventEffect(e),
+      eventId: str(e.event_id),
+      eventType: str(e.event_type),
+      recordedAt: str(e.recorded_at),
+      corrected: e.corrected === true,
+      correctedAt: strOrNull(e.corrected_at),
+      firstRecorded: e.first_recorded ? eventEffect(obj(e.first_recorded)) : null,
+    })),
+    historyStatus: historyStatus(raw.history_status),
+    firstAvailable: strOrNull(raw.first_available),
+    gaps: periods(raw.gaps),
+    calculatedPeriods: periods(raw.calculated_periods),
     regimePeriods: list(raw.regime_periods).map((p) => ({
       startDate: str(p.start_date),
       endDate: strOrNull(p.end_date),
       regime: str(p.regime),
     })),
     marginEvents: list(raw.margin_events).map((e) => ({
-      date: str(e.date),
+      time: str(e.time),
+      callId: str(e.call_id),
       loanId: str(e.loan_id),
+      needsReview: e.needs_review === true,
       triggerLtv: num(e.trigger_ltv),
       outcome: str(e.outcome) as MarginCallOutcome,
+    })),
+    marginEventsAvailable: raw.margin_events_available === true,
+  };
+}
+
+export function parseMarginDistanceSeries(raw: Json): MarginDistanceSeries {
+  return {
+    interval: interval(raw.interval),
+    historyStatus: historyStatus(raw.history_status),
+    lines: list(raw.lines).map((l) => ({
+      loanId: str(l.loan_id),
+      borrower: str(l.borrower),
+      asset: str(l.asset),
+      closedAt: strOrNull(l.closed_at),
+      latestDistancePct: numOrNull(l.latest_distance_pct),
+      latestLtv: numOrNull(l.latest_ltv),
+      maintenanceMarginLtv: numOrNull(l.maintenance_margin_ltv),
+      points: list(l.points).map((p) => ({
+        time: str(p.time),
+        distancePct: num(p.distance_pct),
+        calculated: p.calculated === true,
+      })),
     })),
   };
 }
@@ -274,6 +356,7 @@ export function parseMarginCallHistory(raw: Json): MarginCallHistory {
       closedAt: strOrNull(c.closed_at),
       outcome: str(c.outcome) as MarginCallOutcome,
       regimeAtCall: str(c.regime_at_call),
+      needsReview: c.needs_review === true,
     })),
     cureTimeDistribution: list(raw.cure_time_distribution).map((b) => ({
       lowerHours: num(b.bin_lower_hours),
@@ -309,6 +392,8 @@ export function parseDrawdownAnalysis(raw: Json): DrawdownAnalysis {
       drawdownStartDate: str(d.drawdown_start_date),
       regimeAtTrough: str(d.regime_at_trough),
     })),
+    loansWithoutPrice: strings(raw.loans_without_price),
+    historyStatus: historyStatus(raw.history_status),
     frequency: bins(raw.frequency_distribution),
     predicted: bins(raw.predicted_distribution),
   };
@@ -616,12 +701,21 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
   async getLtvTimeSeries(query: LtvQuery, signal?: AbortSignal): Promise<LtvTimeSeries> {
     const path = `/history/ltv${queryString({
       loan_id: query.loanId,
+      start_date: query.startDate,
+      end_date: query.endDate,
+      known_at: query.knownAt,
+    })}`;
+    return parseLtvTimeSeries(await this.call(path, { signal }));
+  }
+
+  async getMarginDistanceSeries(query: MarginDistanceQuery, signal?: AbortSignal): Promise<MarginDistanceSeries> {
+    const path = `/history/margin-distance${queryString({
       asset: query.asset,
       start_date: query.startDate,
       end_date: query.endDate,
-      include_regime_overlay: query.includeRegimeOverlay,
+      known_at: query.knownAt,
     })}`;
-    return parseLtvTimeSeries(await this.call(path, { signal }));
+    return parseMarginDistanceSeries(await this.call(path, { signal }));
   }
 
   async getDrawdownAnalysis(query: DrawdownQuery, signal?: AbortSignal): Promise<DrawdownAnalysis> {
@@ -630,6 +724,7 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
       start_date: query.startDate,
       end_date: query.endDate,
       borrower_id: query.borrowerId,
+      known_at: query.knownAt,
     })}`;
     return parseDrawdownAnalysis(await this.call(path, { signal }));
   }
@@ -641,6 +736,7 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
       end_date: query.endDate,
       loan_id: query.loanId,
       outcome_filter: query.outcomes,
+      known_at: query.knownAt,
     })}`;
     return parseMarginCallHistory(await this.call(path, { signal }));
   }

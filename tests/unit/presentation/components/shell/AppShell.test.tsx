@@ -101,6 +101,9 @@ function fakeClient(
     getLtvTimeSeries: async () => {
       throw new Error('not used');
     },
+    getMarginDistanceSeries: async () => {
+      throw new Error('not used');
+    },
     getDrawdownAnalysis: async () => {
       throw new Error('not used');
     },

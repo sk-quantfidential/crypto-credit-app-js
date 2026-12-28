@@ -165,10 +165,41 @@ describe('FetchBffClient', () => {
               start_date: '2026-01-01',
               end_date: '2026-01-02',
               last_snapshot_timestamp: '2026-01-03T00:00:00Z',
-              margin_levels: { initial_ltv: 0.49, maintenance_margin_ltv: 0.7, liquidation_trigger_ltv: 0.9 },
-              ltv_series: [{ date: '2026-01-01', ltv: 0.49, collateral_value: '30400000.00', loan_balance: '15000000.00' }],
+              known_at: '2026-01-02T23:59:59Z',
+              closed_at: null,
+              interval: '1h',
+              ltv_balance_basis: 'principal',
+              price_policy: 'house',
+              level_steps: [
+                {
+                  from: '2026-01-01T00:00:00Z', initial_ltv: 0.49, maintenance_margin_ltv: 0.7, liquidation_trigger_ltv: 0.9,
+                  refund_ltv: null, maintenance_price: '33482.14285714', liquidation_price: '26041.66666667',
+                },
+              ],
+              ltv_series: [
+                {
+                  time: '2026-01-01T01:00:00Z', date: '2026-01-01', point: 'REGULAR', ltv: 0.49, collateral_price: '47500',
+                  collateral_quantity: '640', collateral_value: '30400000.00', loan_balance: '15000000.00', calculated: true,
+                  distance_pct: 30, day_high_ltv: null, day_high_time: null,
+                },
+              ],
+              loan_events: [
+                {
+                  event_id: 'e-1', event_type: 'collateral.booked', effective_at: '2026-01-01T10:00:00Z',
+                  recorded_at: '2026-01-01T11:00:00Z', quantity_change: '30', balance_change: null, term_sheet_version: null,
+                  corrected: true, corrected_at: '2026-01-02T00:00:00Z',
+                  first_recorded: { effective_at: '2026-01-01T10:00:00Z', quantity_change: '3', balance_change: null, term_sheet_version: null },
+                },
+              ],
+              history_status: 'LOADING',
+              first_available: '2015-07-20T00:00:00Z',
+              gaps: [{ start: '2026-01-01T03:00:00Z', end: '2026-01-01T05:00:00Z' }],
+              calculated_periods: [{ start: '2026-01-01T00:00:00Z', end: '2026-01-01T01:00:00Z' }],
               regime_periods: [{ start_date: '2026-01-01', end_date: null, regime: 'normal' }],
-              margin_events: [],
+              margin_events: [
+                { date: '2026-01-01', time: '2026-01-01T06:00:00Z', call_id: 'MC-1', loan_id: 'LOAN-001', needs_review: true, trigger_ltv: 0.7, outcome: 'CURED' },
+              ],
+              margin_events_available: false,
             }
           : {
               period_start: '2026-01-01',
@@ -192,15 +223,40 @@ describe('FetchBffClient', () => {
       ),
     );
     const client = new FetchBffClient({ fetch });
-    const series = await client.getLtvTimeSeries({ loanId: 'LOAN-001', startDate: '2026-01-01', endDate: '2026-01-02', includeRegimeOverlay: false });
+    const series = await client.getLtvTimeSeries({ loanId: 'LOAN-001', startDate: '2026-01-01', endDate: '2026-01-02', knownAt: '2026-01-02T23:59:59Z' });
     const drawdowns = await client.getDrawdownAnalysis({ asset: 'BTC', startDate: '2026-01-01', endDate: '2026-01-02' });
-    expect(fetch.mock.calls[0][0]).toBe('/api/v1/history/ltv?loan_id=LOAN-001&start_date=2026-01-01&end_date=2026-01-02&include_regime_overlay=false');
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/history/ltv?loan_id=LOAN-001&start_date=2026-01-01&end_date=2026-01-02&known_at=2026-01-02T23%3A59%3A59Z');
     expect(fetch.mock.calls[1][0]).toBe('/api/v1/history/drawdown?asset=BTC&start_date=2026-01-01&end_date=2026-01-02');
-    expect(series.marginLevels.liquidationTriggerLtv).toBe(0.9);
-    expect(series.series[0].collateralValue).toBe('30400000.00');
+    expect(series.levelSteps[0]).toEqual({
+      from: '2026-01-01T00:00:00Z', refundLtv: null, initialLtv: 0.49, maintenanceMarginLtv: 0.7, liquidationTriggerLtv: 0.9,
+      maintenancePrice: '33482.14285714', liquidationPrice: '26041.66666667',
+    });
+    expect(series.series[0]).toMatchObject({ collateralPrice: '47500', loanBalance: '15000000.00', calculated: true, distancePct: 30 });
+    expect(series.loanEvents[0]).toMatchObject({ corrected: true, quantityChange: '30', firstRecorded: { quantityChange: '3' } });
+    expect(series.marginEvents[0]).toEqual({
+      time: '2026-01-01T06:00:00Z', callId: 'MC-1', loanId: 'LOAN-001', needsReview: true, triggerLtv: 0.7, outcome: 'CURED',
+    });
+    expect(series).toMatchObject({ interval: '1h', historyStatus: 'LOADING', marginEventsAvailable: false });
+    expect(series.gaps).toEqual([{ start: '2026-01-01T03:00:00Z', end: '2026-01-01T05:00:00Z' }]);
     expect(series.regimePeriods[0].endDate).toBeNull();
     expect(drawdowns.loans[0].recoveryDurationHours).toBeNull();
     expect(drawdowns.frequency).toEqual([{ lowerPct: 0.25, upperPct: 0.3, count: 1 }]);
+  });
+
+  it('asks for the distance to the margin call of every loan', async () => {
+    const line = {
+      loan_id: 'LOAN-005', borrower: 'Crypto Trading Group', asset: 'BTC', closed_at: null, latest_distance_pct: -7.4,
+      latest_ltv: 0.752, maintenance_margin_ltv: 0.7, points: [{ time: '2026-01-01T01:00:00Z', distance_pct: -7.4, calculated: true }],
+    };
+    const unpriced = { ...line, loan_id: 'LOAN-009', latest_distance_pct: null, latest_ltv: null, points: [] };
+    const fetch = jest.fn(async (_url: string, _init?: RequestInit) =>
+      respond(200, { interval: '1d', known_at: '2026-01-02T00:00:00Z', history_status: 'READY', lines: [unpriced, line] }),
+    );
+    const distance = await new FetchBffClient({ fetch }).getMarginDistanceSeries({ asset: 'BTC', startDate: '2026-01-01', endDate: '2026-01-02' });
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/history/margin-distance?asset=BTC&start_date=2026-01-01&end_date=2026-01-02');
+    expect(distance.lines.map((l) => [l.loanId, l.latestDistancePct])).toEqual([['LOAN-009', null], ['LOAN-005', -7.4]]);
+    expect(distance.lines[1].points).toEqual([{ time: '2026-01-01T01:00:00Z', distancePct: -7.4, calculated: true }]);
+    expect(distance.historyStatus).toBe('READY');
   });
 
   it('reads margin call history and the LTV series markers (Screen F BFF spec v0.5.0)', async () => {
