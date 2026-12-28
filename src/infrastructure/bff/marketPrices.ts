@@ -2,6 +2,8 @@
 
 import {
   PANEL_COLUMNS,
+  type BarChange,
+  type BarInterval,
   type CatalogueAsset,
   type CollateralStatus,
   type LoanDataStatus,
@@ -9,9 +11,12 @@ import {
   type MarketPrices,
   type PanelColumn,
   type PriceFrame,
+  type PriceSeries,
   type SavedPanelList,
 } from '@/application/dtos/marketPrices';
 import { list, num, numOrNull, obj, str, strOrNull, strs, type Json } from './json';
+
+const INTERVALS: readonly BarInterval[] = ['1h', '4h', '1d', '1w'];
 
 function columns(value: unknown): PanelColumn[] {
   return strs(value).filter((c): c is PanelColumn => (PANEL_COLUMNS as readonly string[]).includes(c));
@@ -65,7 +70,46 @@ export function parseCatalogue(raw: Json): CatalogueAsset[] {
     symbol: str(a.symbol),
     name: str(a.name),
     collateralStatus: collateralStatus(a.collateral_status),
+    priceDecimals: num(a.price_decimals),
+    intervals: strs(a.intervals).filter((i): i is BarInterval => (INTERVALS as readonly string[]).includes(i)),
+    providers: strs(a.providers),
+    policies: strs(a.policies),
   }));
+}
+
+export function parsePriceSeries(raw: Json): PriceSeries {
+  return {
+    bars: list(raw.candles).map((c) => ({
+      periodStart: str(c.period_start),
+      periodEnd: str(c.period_end),
+      open: strOrNull(c.open),
+      high: strOrNull(c.high),
+      low: strOrNull(c.low),
+      close: strOrNull(c.close),
+      volume: strOrNull(c.volume),
+      source: strOrNull(c.source),
+      version: num(c.version),
+      closed: c.is_closed === true,
+      backfilled: c.backfilled === true,
+      corrected: c.corrected === true,
+      incomplete: c.incomplete === true,
+      calculated: c.calculated === true,
+    })),
+    latestEventTime: strOrNull(raw.latest_event_time),
+    stale: raw.stale === true,
+    historyStatus: raw.history_status === 'LOADING' ? 'LOADING' : 'READY',
+    firstAvailable: strOrNull(raw.first_available),
+  };
+}
+
+export function parseBarChange(raw: Json): BarChange {
+  return {
+    asset: str(raw.asset),
+    policy: str(raw.policy),
+    interval: str(raw.interval),
+    periodStart: str(raw.period_start),
+    periodEnd: str(raw.period_end),
+  };
 }
 
 export function parsePanelList(raw: Json): SavedPanelList {

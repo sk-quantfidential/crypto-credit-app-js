@@ -4,7 +4,11 @@ import type {
   CatalogueAsset,
   MarketPriceRow,
   MarketPrices,
+  BarChange,
   PanelList,
+  PriceBar,
+  PriceSeries,
+  PriceSeriesQuery,
   PriceFrame,
   UpdateHandlers,
   UpdateRequest,
@@ -48,12 +52,31 @@ export function priceRow(symbol: string, changes: Partial<MarketPriceRow> = {}):
 
 const NAMES: Readonly<Record<string, string>> = { XRP: 'XRP', COMP: 'Compound', ZEC: 'Zcash' };
 
+const STEP = { '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000, '1w': 604_800_000 } as const;
+const wire = (time: number) => new Date(time).toISOString().replace('.000Z', 'Z');
+
+/** One market bar that rose from 100.00 to 101.00. */
+export function priceBar(start: string, interval: keyof typeof STEP = '1d', changes: Partial<PriceBar> = {}): PriceBar {
+  return {
+    periodStart: start,
+    periodEnd: wire(Date.parse(start) + STEP[interval]),
+    open: '100.00', high: '102.00', low: '99.00', close: '101.00', volume: '1500.5',
+    source: 'coinbase', version: 1,
+    closed: true, backfilled: false, corrected: false, incomplete: false, calculated: false,
+    ...changes,
+  };
+}
+
 export interface FakeMarketPrices extends IMarketPricesClient {
   /** What the BFF holds. The rows it answers with follow from it, as the real one's do. */
   book: { rows: Record<string, MarketPriceRow>; collateral: string[]; saved: PanelList | null; revision: number; answer: Partial<MarketPrices> };
-  fail: { prices?: Error; list?: Error; save?: Error; catalogue?: Error };
+  /** The oracle's history: a bar for every period up to `now`, changed by `bars` per start time. */
+  history: { now: string; bars: Record<string, Partial<PriceBar>>; answer: Partial<PriceSeries> };
+  seriesReads: PriceSeriesQuery[];
+  emitBar(change: Partial<BarChange>): void;
+  fail: { series?: Error; prices?: Error; list?: Error; save?: Error; catalogue?: Error };
   /** Set to hold answers back; called for each request of that kind. */
-  hold: { list?: () => Promise<void>; save?: () => Promise<void> };
+  hold: { series?: () => Promise<void>; list?: () => Promise<void>; save?: () => Promise<void> };
   priceReads: number;
   listReads: number;
   saves: { csrfToken: string; expectedRevision: number; value: PanelList }[];
@@ -76,11 +99,15 @@ export function fakeMarketPrices(): FakeMarketPrices {
   const hold: FakeMarketPrices['hold'] = {};
   const saves: FakeMarketPrices['saves'] = [];
   const streams: FakeMarketPrices['streams'] = [];
+  const seriesReads: PriceSeriesQuery[] = [];
+  const history: FakeMarketPrices['history'] = { now: AT, bars: {}, answer: {} };
   const last = () => streams.filter((s) => !s.closed).at(-1);
   const fake = {
     book,
     fail,
     hold,
+    history,
+    seriesReads,
     listReads: 0,
     saves,
     streams,
@@ -101,7 +128,30 @@ export function fakeMarketPrices(): FakeMarketPrices {
     },
     async getAssetCatalogue(): Promise<readonly CatalogueAsset[]> {
       if (fail.catalogue) throw fail.catalogue;
-      return Object.keys(book.rows).map((symbol) => ({ symbol, name: NAMES[symbol] ?? symbol, collateralStatus: 'MONITOR_ONLY' as const }));
+      return Object.keys(book.rows).map((symbol) => ({ symbol, name: NAMES[symbol] ?? symbol, collateralStatus: book.rows[symbol].collateralStatus,
+        priceDecimals: 2,
+        intervals: ['1h' as const, '1d' as const],
+        providers: ['coinbase', 'okx'],
+        policies: ['house'],
+      }));
+    },
+    async getAssetPriceSeries(query: PriceSeriesQuery): Promise<PriceSeries> {
+      seriesReads.push(query);
+      const error = fail.series;
+      const step = STEP[query.interval];
+      const forming = Math.floor(Date.parse(history.now) / step) * step;
+      const bars: PriceBar[] = [];
+      for (let t = Math.ceil(Date.parse(query.from) / step) * step; t < Date.parse(query.to) && t <= forming; t += step) {
+        if (t === forming && !query.includeForming) break;
+        const open = t === forming ? { closed: false, version: 0 } : {};
+        bars.push(priceBar(wire(t), query.interval, { ...open, ...history.bars[wire(t)] }));
+      }
+      // As the oracle does: a range without a closed market bar cannot say how old the series is, and counts as stale.
+      const last = bars.findLast((b) => b.closed && !b.calculated && b.close !== null);
+      const answer = { bars, latestEventTime: last?.periodEnd ?? null, stale: last === undefined, historyStatus: 'READY' as const, firstAvailable: '2016-05-18T00:00:00Z', ...history.answer };
+      await hold.series?.();
+      if (error) throw error;
+      return answer;
     },
     async getPanelList() {
       fake.listReads += 1;
@@ -126,6 +176,8 @@ export function fakeMarketPrices(): FakeMarketPrices {
       return { close: () => void (stream.closed = true) };
     },
     emit: (frame: CollateralValuation) => last()?.handlers.onValuation?.(frame),
+    emitBar: (change: Partial<BarChange>) =>
+      last()?.handlers.onBar?.({ asset: 'ETH', policy: 'house', interval: '1d', periodStart: AT, periodEnd: AT, ...change }),
     emitPrice: (frame: Partial<PriceFrame> & { asset: string }) =>
       last()?.handlers.onPrice?.({
         price: '100.00', lastTradePrice: null, source: 'coinbase', eventTime: AT, stale: false, divergent: false, ...frame,

@@ -74,6 +74,8 @@ export interface LoanSecurednessRow {
   readonly securedness: number | null;
   readonly unsecuredAmount: DecimalString | null;
   readonly maintenanceMarginDistancePct: number;
+  /** The policy that prices this loan's collateral. */
+  readonly pricePolicy: string;
   readonly liquidationHorizonHours: number | null;
   readonly riskState: RiskState;
   readonly riskStateComplete: boolean;

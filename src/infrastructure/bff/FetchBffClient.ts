@@ -38,6 +38,8 @@ import type {
 import type {
   CatalogueAsset,
   MarketPrices,
+  PriceSeries,
+  PriceSeriesQuery,
   PanelList,
   SavedPanelList,
   UpdateHandlers,
@@ -66,7 +68,7 @@ import {
 import { BFF_PREFIX, type SessionSummary } from '@/application/shell/session';
 import type { Environment } from '@/application/shell/screenRegister';
 import { list, num, numOrNull, obj, str, strOrNull, strs, type Json } from './json';
-import { parseCatalogue, parseMarketPrices, parsePanelList, parsePriceFrame } from './marketPrices';
+import { parseBarChange, parseCatalogue, parseMarketPrices, parsePanelList, parsePriceFrame, parsePriceSeries } from './marketPrices';
 
 const PANEL_LIST_PATH = '/preferences/market_prices_panel';
 
@@ -96,10 +98,6 @@ async function toError(response: Response): Promise<BffError> {
     response.headers.get('x-correlation-id') ?? (typeof body.correlation_id === 'string' ? body.correlation_id : null),
     body.retryable === true,
   );
-}
-
-function strings(v: unknown): string[] {
-  return strs(v);
 }
 
 function counts(v: unknown): Record<string, number> {
@@ -148,17 +146,18 @@ export function parsePortfolioSecuredness(raw: Json): PortfolioSecuredness {
       securedness: numOrNull(r.securedness),
       unsecuredAmount: strOrNull(r.unsecured_amount),
       maintenanceMarginDistancePct: num(r.maintenance_margin_distance_pct),
+      pricePolicy: str(r.price_policy),
       liquidationHorizonHours: numOrNull(r.liquidation_horizon_hours),
       riskState: str(r.risk_state) as RiskState,
       riskStateComplete: r.risk_state_complete === true,
-      riskStateDrivers: strings(r.risk_state_drivers),
+      riskStateDrivers: strs(r.risk_state_drivers),
       riskReview: str(r.risk_review) as RiskReview,
       riskDimensions: list(r.risk_dimensions).map((d) => ({
         dimension: str(d.dimension),
         status: str(d.status) as DimensionStatus,
         reason: str(d.reason),
         operationStatus: strOrNull(d.operation_status),
-        flags: strings(d.flags),
+        flags: strs(d.flags),
         asOf: strOrNull(d.as_of),
       })),
       securednessChange24h: numOrNull(r.securedness_change_24h),
@@ -377,7 +376,7 @@ export function parseDrawdownAnalysis(raw: Json): DrawdownAnalysis {
       drawdownStartDate: str(d.drawdown_start_date),
       regimeAtTrough: str(d.regime_at_trough),
     })),
-    loansWithoutPrice: strings(raw.loans_without_price),
+    loansWithoutPrice: strs(raw.loans_without_price),
     historyStatus: historyStatus(raw.history_status),
     frequency: bins(raw.frequency_distribution),
     predicted: bins(raw.predicted_distribution),
@@ -651,7 +650,12 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
   }
 
   streamUpdates(request: UpdateRequest, handlers: UpdateHandlers): UpdateStream {
-    const topics = [...(request.valuations ? ['valuations'] : []), ...(request.priceAssets.length > 0 ? ['prices'] : [])];
+    const priced = request.priceAssets.length > 0;
+    const topics = [
+      ...(request.valuations ? ['valuations'] : []),
+      ...(priced ? ['prices'] : []),
+      ...(priced && request.bars ? ['bars'] : []),
+    ];
     const source = this.eventSourceFn(
       `${BFF_PREFIX}/stream/updates${queryString({ topics, assets: request.priceAssets })}`,
     );
@@ -669,6 +673,8 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
       });
     listen('valuation', (data) => handlers.onValuation?.(parseValuation(data)));
     listen('price', (data) => handlers.onPrice?.(parsePriceFrame(data)));
+    listen('bar', (data) => handlers.onBar?.(parseBarChange(data)));
+    source.addEventListener('heartbeat', () => handlers.onHeartbeat?.());
     source.onopen = () => handlers.onOpen?.();
     // The browser reconnects by itself after a dropped connection, but not after an error answer.
     source.onerror = () => handlers.onLost?.(source.readyState !== EVENT_SOURCE_CLOSED);
@@ -681,6 +687,17 @@ export class FetchBffClient implements IBffClient, ILtvLimitsClient {
 
   async getAssetCatalogue(signal?: AbortSignal): Promise<readonly CatalogueAsset[]> {
     return parseCatalogue(await this.call('/market-prices/catalogue', { signal }));
+  }
+
+  async getAssetPriceSeries(query: PriceSeriesQuery, signal?: AbortSignal): Promise<PriceSeries> {
+    const path = `/market-prices/${encodeURIComponent(query.symbol)}/series${queryString({
+      interval: query.interval,
+      [query.source.kind]: query.source.name,
+      from: query.from,
+      to: query.to,
+      include_forming: query.includeForming,
+    })}`;
+    return parsePriceSeries(await this.call(path, { signal }));
   }
 
   async getPanelList(signal?: AbortSignal): Promise<SavedPanelList> {

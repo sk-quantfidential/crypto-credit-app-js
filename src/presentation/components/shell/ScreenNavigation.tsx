@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import React from 'react';
-import type { NavigationScreen } from '@/application/shell/screenRegister';
+import { screenForPath, type NavigationScreen } from '@/application/shell/screenRegister';
 
 export interface ScreenNavigationProps {
   readonly screens: readonly NavigationScreen[];
@@ -34,13 +34,14 @@ export function ScreenNavigation(props: ScreenNavigationProps) {
     <nav aria-label="Screens" data-position={position} className={container}>
       <div className={entries}>
         {screens.map((s) => {
-          const active = pathname === s.path || pathname.startsWith(`${s.path}/`);
+          const here = pathname === s.path || pathname.startsWith(`${s.path}/`);
+          const active = here || screenForPath(pathname)?.within === s.path;
           return (
             <Link
               key={s.screenId}
               href={s.path}
               aria-label={s.navigation.label}
-              aria-current={active ? 'page' : undefined}
+              aria-current={here ? 'page' : active ? 'true' : undefined}
               title={narrow ? s.navigation.label : undefined}
               className={`px-3 py-2 rounded font-mono text-sm ${
                 active ? 'bg-primary text-background font-bold' : 'text-text-secondary hover:text-primary'
