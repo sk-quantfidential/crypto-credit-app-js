@@ -65,6 +65,7 @@ bash scripts/install-git-hooks.sh
    shared by `pre-push-hook.sh`, `validate-all.sh`, `create-pr.sh` and
    `.github/workflows/pr-checks.yml`. Edit `BRANCH_TYPES` or the regexes in
    `parse_branch_name` there, then run `bash scripts/tests/test-branch-naming.sh`.
+   Claude project threads (`claude/project-thread-<id>`) are accepted too.
 
 2. **PR Documentation Location**: Change where PR docs are stored
    ```bash
