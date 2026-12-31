@@ -2,7 +2,7 @@
 
 ## Summary
 
-Added comprehensive Claude Code configuration and git quality standards infrastructure to the Cor Prime Risk Engine (risk-engine-js) component.
+Added comprehensive Claude Code configuration and git quality standards infrastructure to the Risk Engine (risk-engine-js) component.
 
 This PR establishes the foundation for Claude Code integration and standardized git workflows, aligning with the trading ecosystem's git quality standards.
 
@@ -161,7 +161,7 @@ Potential future improvements:
 
 **Epic**: TSE-0001 - Trading System Ecosystem Foundation
 **Milestone**: Foundation - Infrastructure and tooling setup
-**Component**: risk-engine-js (Cor Prime Risk Engine)
+**Component**: risk-engine-js (Risk Engine)
 
 This PR completes the Claude Code configuration and git workflow standardization for the risk-engine-js component, enabling consistent development practices across the trading ecosystem.
 

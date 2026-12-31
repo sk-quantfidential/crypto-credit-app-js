@@ -22,7 +22,7 @@
   ],
 
   "variables": {
-    "ORG_NAME": "Corprime",
+    "ORG_NAME": "sk-quantfidential",
     "PROJECT_NAME": "risk-engine-js",
     "MAIN_BRANCH": "main",
     "RUNNER": "ubuntu-latest",

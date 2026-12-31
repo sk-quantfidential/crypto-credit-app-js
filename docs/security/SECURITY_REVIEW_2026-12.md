@@ -148,7 +148,7 @@ The audit plan marks Phases 0–5 as COMPLETED. That overstates their effect.
   - `.github/CODEOWNERS` uses `@your-org/maintainers`, `@your-org/devops` and
     `@your-org/security`. `GET /codeowners/errors` reports 3 unknown owners.
   - The repo is on a personal account, so teams cannot exist.
-  - `plugin.json` names `@Corprime/security` as reviewers.
+  - `plugin.json` names an outside organisation's team as reviewers.
   - Phase 0 marks CODEOWNERS as COMPLETED.
 - **Fix:** Use `@sk-quantfidential`, or move the repo to an organisation with
   real teams. Fix the `plugin.json` reviewers to match.

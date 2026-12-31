@@ -38,7 +38,7 @@ Automates the implementation of industry-standard security controls across 6 pha
 - Node.js LTS (18.x or 20.x)
 - npm (comes with Node.js)
 - GitHub Actions enabled on repository
-- GitHub Teams configured: `@Corprime/security`, `@Corprime/maintainers`
+- Code owner configured: `@sk-quantfidential`
 
 ### Installation Options
 
@@ -106,7 +106,7 @@ Copy templates manually from `.claude/plugins/security-audit/templates/` to proj
 git status --ignored | grep -E '\.(env|log|pem)'
 
 # Verify CODEOWNERS syntax
-gh api repos/Corprime/risk-engine-js/codeowners/errors
+gh api repos/sk-quantfidential/crypto-credit-app-js/codeowners/errors
 ```
 
 **Time to Implement**: ~30 minutes
@@ -559,7 +559,7 @@ PR documentation templates for each phase:
 
 **Questions or Issues?**
 - File an issue in the `risk-engine-js` repository
-- Tag: `@Corprime/security`
+- Tag: `@sk-quantfidential`
 - Label: `security`, `plugin`
 
 **Contributing**:

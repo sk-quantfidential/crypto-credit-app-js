@@ -1,4 +1,4 @@
-# Pull Request: Epic TSE-0000 - Cor Prime Risk Engine Initial Implementation
+# Pull Request: Epic TSE-0000 - Risk Engine Initial Implementation
 
 **Epic**: TSE-0000 - Risk Engine JS Component
 **Status**: ✅ MVP Complete - Ready for Review
@@ -9,7 +9,7 @@
 
 ## 📋 Summary
 
-Complete implementation of the **Cor Prime Risk Engine**, a world-class crypto loan portfolio risk management system. This MVP delivers institutional-grade risk analytics with real-time monitoring, scenario stress testing, and portfolio optimization capabilities.
+Complete implementation of the **Risk Engine**, a world-class crypto loan portfolio risk management system. This MVP delivers institutional-grade risk analytics with real-time monitoring, scenario stress testing, and portfolio optimization capabilities.
 
 ---
 
@@ -380,7 +380,7 @@ npm start
 ## 👨‍💻 Credits
 
 **Project**: Quantfidential Trading Ecosystem
-**Component**: Cor Prime Risk Engine (risk-engine-js)
+**Component**: Risk Engine (risk-engine-js)
 **Epic**: TSE-0000
 **Architecture**: Clean Architecture, Domain-Driven Design
 **Lead Developer**: Claude (Anthropic)
@@ -392,7 +392,7 @@ npm start
 
 ## 🎉 Summary
 
-This PR delivers a complete, production-ready MVP of the Cor Prime Risk Engine with:
+This PR delivers a complete, production-ready MVP of the Risk Engine with:
 - 7 comprehensive dashboard pages
 - Institutional-grade risk calculations
 - Real-time monitoring with live price updates

@@ -1,7 +1,7 @@
 # GitHub Actions: PR Validation Checks
 # Validates pull request titles and branch names against git quality standards
 #
-# Component: risk-engine-js (Cor Prime Risk Engine)
+# Component: risk-engine-js (Risk Engine)
 # Last Updated: 2025-01-21
 
 name: 'PR Validation Checks'
