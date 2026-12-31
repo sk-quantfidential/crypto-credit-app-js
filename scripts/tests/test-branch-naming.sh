@@ -55,6 +55,10 @@ assert_valid "security.epic-TSE-0002.phase-6-dast" security epic-TSE-0002 phase-
 assert_valid "security/epic-TSE-0002-phase-3-secrets" security epic-TSE-0002 phase-3-secrets
 assert_valid "feature/epic-CCR-0001-dev-environment" feature epic-CCR-0001 dev-environment
 
+# --- Claude project threads are accepted, with no type or epic -------------
+assert_valid "claude/project-thread-hkw94y" "" "" ""
+assert_valid "claude/project-thread-abcdef" "" "" ""
+
 # --- Malformed names are rejected -----------------------------------------
 assert_invalid "chore-epic-TSE-9000-cleanup-security-docs-and-prs"
 assert_invalid "chore.cleanup"
@@ -65,6 +69,12 @@ assert_invalid "feature.epic-tse-0001.scope"
 assert_invalid "feature.epic-TSE-001.scope"
 assert_invalid "feature.epic-TSE-0001."
 assert_invalid "feature/epic-TSE-0001.scope"
+assert_invalid "claude/project-thread-"
+assert_invalid "claude/project-thread-ABC123"
+assert_invalid "claude/project-thread-abc123-extra"
+assert_invalid "claude/project-thread-abc123/extra"
+assert_invalid "claude/other-abc123"
+assert_invalid "x-claude/project-thread-abc123"
 
 # --- PR doc path is the branch name, with any slash turned into a dash -----
 assert_eq "dot-form PR doc" "docs/prs/chore.epic-TSE-9000.cleanup_security_docs_and_prs.md" \
