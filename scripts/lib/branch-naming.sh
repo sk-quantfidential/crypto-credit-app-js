@@ -12,7 +12,7 @@
 # PR doc: docs/prs/<branch-name>.md, with any "/" replaced by "-".
 
 BRANCH_TYPES="feature|fix|docs|style|refactor|test|chore|ci|security|spike"
-BRANCH_FORMAT_HELP="type.epic-XXX-9999.scope (e.g. feature.epic-CCR-0002.canonical-frontend)"
+BRANCH_FORMAT_HELP="type.epic-XXX-9999.scope (e.g. feature.epic-CCR-0002.canonical-frontend) or claude/project-thread-<id>"
 
 # parse_branch_name <branch>
 # Returns 0 if the name is valid and sets BRANCH_TYPE, EPIC_INFO, BRANCH_SCOPE.
