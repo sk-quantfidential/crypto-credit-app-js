@@ -10,7 +10,7 @@ security gaps. They do not belong here. Older text also named that organisation 
 ## Changes
 
 - Delete the two comparison documents from `.claude/plugins/security-audit/docs/`.
-- Point the plugin's owner and reviewer settings at `sk-quantfidential`.
+- Set the plugin's organisation name, and the reviewers named in its notes, to `sk-quantfidential`.
 - Remove the organisation's name from the plugin notes, two workflow comments, three old PR documents and the
   security review.
 
