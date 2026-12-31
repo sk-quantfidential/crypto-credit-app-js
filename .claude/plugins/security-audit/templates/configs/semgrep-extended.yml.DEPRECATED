@@ -14,7 +14,6 @@
 #
 # Reasoning for consolidation:
 # - Simpler maintenance (one comprehensive rule file)
-# - Matches CorPrime deployed best practice
 # - Avoids confusion about "extending" vs "installing" rules
 # - Phase 2 installs all 9 rules; Phase 5 only installs backdoor-recon.yml workflow
 #

@@ -1,6 +1,6 @@
 # Git Quality Standards Plugin
 
-Portable git workflow standards and automation scripts for the Cor Prime Risk Engine.
+Portable git workflow standards and automation scripts for the Risk Engine.
 
 ## Overview
 
@@ -130,4 +130,4 @@ This plugin implements standards from:
 
 **Version**: 1.0.0
 **Last Updated**: 2025-01-21
-**Component**: risk-engine-js (Cor Prime Risk Engine)
+**Component**: risk-engine-js (Risk Engine)

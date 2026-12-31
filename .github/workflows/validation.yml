@@ -1,7 +1,7 @@
 # GitHub Actions: Repository Validation
 # Runs validation checks on pushes and pull requests
 #
-# Component: risk-engine-js (Cor Prime Risk Engine)
+# Component: risk-engine-js (Risk Engine)
 # Last Updated: 2025-01-21
 
 name: 'Repository Validation'
